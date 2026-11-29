@@ -1,4 +1,5 @@
 import { newContact, newItem, newSection } from '../model/defaults'
+import { uid } from '../model/ids'
 import type {
   ContactKind,
   ResumeDoc,
@@ -129,6 +130,18 @@ export function actions(docId: string) {
     /** 拖动排序：把条目放到区块中的第 to 个位置 */
     moveItemTo(sectionId: string, itemId: string, to: number) {
       u((d) => placeItem(sec(d, sectionId), itemId, () => to))
+    },
+    /** 复制一份放在下面（常用于同一家公司的两段经历） */
+    duplicateItem(sectionId: string, itemId: string) {
+      u((d) => {
+        const s = sec(d, sectionId)
+        const at = s?.items.findIndex((i) => i.id === itemId) ?? -1
+        if (!s || at < 0) return
+        s.items.splice(at + 1, 0, {
+          ...structuredClone(s.items[at]),
+          id: uid('i'),
+        })
+      })
     },
     removeItem(sectionId: string, itemId: string) {
       u((d) => {

@@ -55,7 +55,7 @@ const CONTENT: Record<
       },
       {
         title: '悬停出现工具',
-        body: '鼠标移到条目或区块上，旁边会出现工具：上移、下移、在下方插入、隐藏、删除。空着的城市、链接、技术栈点一下就能补上。',
+        body: '鼠标移到条目或区块上，旁边会出现工具：上移、下移、在下方插入、隐藏、删除。城市、链接、技术栈在条目的「⋯」里添加。',
       },
       {
         title: '底部调排版',
@@ -96,7 +96,7 @@ const CONTENT: Record<
       },
       {
         title: 'Tools appear on hover',
-        body: 'Hover an entry or section to reveal its tools: move up, move down, insert below, hide, delete. Empty fields like city, links and tech stack are one click away.',
+        body: 'Hover an entry or section to reveal its tools: move up, move down, insert below, hide, delete. Add a location, links or tech stack from the entry’s “⋯” menu.',
       },
       {
         title: 'Style from the dock',

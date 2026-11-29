@@ -1,7 +1,10 @@
 import {
   ArrowDown,
+  ArrowDownToLine,
   ArrowUp,
+  ArrowUpToLine,
   AtSign,
+  Copy,
   Eye,
   EyeOff,
   GripVertical,
@@ -21,6 +24,7 @@ import type {
   ResumeDoc,
   Section,
 } from '../model/types'
+import { revealField } from '../render/Field'
 import type { Tools } from '../render/Resume'
 import { undo } from '../store/store'
 import { MenuItem } from '../ui/controls'
@@ -48,6 +52,14 @@ const M = defineMessages(
     showItem: (row: boolean) => `在简历中显示${row ? '这一行' : '这一条'}`,
     hideItem: (row: boolean) => `隐藏${row ? '这一行' : '这一条'}（保留内容）`,
     deleteItem: (row: boolean) => `删除${row ? '这一行' : '这一条'}`,
+    itemMenu: '更多操作',
+    addField: '添加',
+    location: '城市',
+    links: '链接',
+    tags: '技术栈 / 关键词',
+    bullet: '要点',
+    insertAbove: '在上方插入',
+    duplicate: '复制一份',
     contacts: '联系方式',
     photo: '照片',
     changePhoto: '更换照片',
@@ -76,6 +88,14 @@ const M = defineMessages(
     hideItem: (row: boolean) =>
       `Hide this ${row ? 'row' : 'entry'} (content is kept)`,
     deleteItem: (row: boolean) => `Delete this ${row ? 'row' : 'entry'}`,
+    itemMenu: 'More actions',
+    addField: 'Add',
+    location: 'Location',
+    links: 'Links',
+    tags: 'Tech stack / keywords',
+    bullet: 'Bullet',
+    insertAbove: 'Insert above',
+    duplicate: 'Duplicate',
     contacts: 'Contacts',
     photo: 'Photo',
     changePhoto: 'Change photo',
@@ -199,6 +219,8 @@ function ItemTools({
   const t = useT(M)
   const last = index === section.items.length - 1
   const row = section.layout === 'rows'
+  const more = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
   return (
     <div className='e-item-tools' onMouseDown={keep} contentEditable={false}>
       {section.items.length > 1 && (
@@ -253,6 +275,114 @@ function ItemTools({
       >
         <Trash2 size={13} />
       </button>
+      <button
+        ref={more}
+        type='button'
+        title={t.itemMenu}
+        aria-haspopup='menu'
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <MoreHorizontal size={13} />
+      </button>
+      <Popover
+        anchor={more.current}
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t.itemMenu}
+      >
+        <ItemMenu
+          section={section}
+          item={item}
+          a={a}
+          close={() => setOpen(false)}
+        />
+      </Popover>
+    </div>
+  )
+}
+
+/** 条目菜单：添加平时不占位的字段、插入、复制、隐藏、删除（工具条「⋯」与右键共用） */
+export function ItemMenu({
+  section,
+  item,
+  a,
+  close,
+}: {
+  section: Section
+  item: Item
+  a: Actions
+  close(): void
+}) {
+  const t = useT(M)
+  const row = section.layout === 'rows'
+  const at = section.items.indexOf(item)
+  const run = (f: () => void) => () => {
+    close()
+    f()
+  }
+  const missing =
+    section.layout === 'entries'
+      ? (
+          [
+            ['location', !item.location.trim()],
+            ['links', item.links.length === 0],
+            ['tags', !item.tags.trim()],
+            ['bullet', !item.bullets.some((b) => b.trim())],
+          ] as const
+        ).filter(([, empty]) => empty)
+      : []
+  return (
+    <div className='u-menu' role='menu'>
+      {missing.length > 0 && (
+        <>
+          <div className='u-menu-label'>{t.addField}</div>
+          {missing.map(([field]) => (
+            <MenuItem
+              key={field}
+              icon={<Plus size={15} />}
+              onClick={run(() =>
+                revealField(`${item.id}:${field === 'bullet' ? 'b:0' : field}`)
+              )}
+            >
+              {t[field]}
+            </MenuItem>
+          ))}
+          <div className='u-menu-sep' />
+        </>
+      )}
+      <MenuItem
+        icon={<ArrowUpToLine size={15} />}
+        onClick={run(() => a.addItem(section.id, at))}
+      >
+        {t.insertAbove}
+      </MenuItem>
+      <MenuItem
+        icon={<ArrowDownToLine size={15} />}
+        onClick={run(() => a.addItem(section.id, at + 1))}
+      >
+        {t.insertBelow}
+      </MenuItem>
+      <MenuItem
+        icon={<Copy size={15} />}
+        onClick={run(() => a.duplicateItem(section.id, item.id))}
+      >
+        {t.duplicate}
+      </MenuItem>
+      <div className='u-menu-sep' />
+      <MenuItem
+        icon={item.hidden ? <Eye size={15} /> : <EyeOff size={15} />}
+        onClick={run(() => a.toggleItem(section.id, item.id))}
+      >
+        {item.hidden ? t.showItem(row) : t.hideItem(row)}
+      </MenuItem>
+      <MenuItem
+        icon={<Trash2 size={15} />}
+        danger
+        onClick={run(() => a.removeItem(section.id, item.id))}
+      >
+        {t.deleteItem(row)}
+      </MenuItem>
     </div>
   )
 }

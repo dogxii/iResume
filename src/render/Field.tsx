@@ -32,6 +32,19 @@ export function requestFocus(key: string, offset: number | 'end' = 'end') {
     if (el) applyFocus(el)
   })
 }
+/**
+ * 让平时不占位的空字段（城市、链接、技术栈、第一条要点）出现并进入编辑；
+ * 失焦时如果还是空的，就再收起来。
+ */
+export function revealField(key: string) {
+  const el = document.querySelector<HTMLElement>(
+    `[data-fkey="${CSS.escape(key)}"]`
+  )
+  if (!el) return
+  el.setAttribute('data-reveal', '')
+  el.focus()
+}
+
 function applyFocus(el: HTMLElement) {
   if (!pendingFocus) return
   const { offset } = pendingFocus
@@ -159,6 +172,7 @@ function EditableField({
       }}
       onBlur={(e) => {
         focused.current = false
+        e.currentTarget.removeAttribute('data-reveal')
         showDisplay(e.currentTarget)
       }}
       onInput={(e) => {

@@ -11,11 +11,11 @@ test('新建空白简历：直接在纸面上编辑、拆分要点、撤销', as
   await expect(name).toHaveText('王小雨')
 
   // 第一个经历条目：要点里回车拆成两条
-  // 空要点平时隐藏，悬停到条目上才出现
+  // 空要点平时不占位，开始编辑这一条时才出现
   await page
-    .locator('.r-section[data-kind=experience] .r-entry')
+    .locator('.r-section[data-kind=experience] .r-entry .r-title')
     .first()
-    .hover()
+    .click()
   const bullet = page
     .locator('.r-section[data-kind=experience] .r-bullets [contenteditable]')
     .first()
