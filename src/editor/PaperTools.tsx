@@ -10,6 +10,7 @@ import {
   GripVertical,
   ImagePlus,
   MoreHorizontal,
+  PenLine,
   Plus,
   Trash2,
   X,
@@ -24,7 +25,7 @@ import type {
   ResumeDoc,
   Section,
 } from '../model/types'
-import { revealField } from '../render/Field'
+import { requestFocus, revealField } from '../render/Field'
 import type { Tools } from '../render/Resume'
 import { undo } from '../store/store'
 import { MenuItem } from '../ui/controls'
@@ -60,6 +61,9 @@ const M = defineMessages(
     bullet: '要点',
     insertAbove: '在上方插入',
     duplicate: '复制一份',
+    rename: '改名',
+    moveSectionUp: '区块上移',
+    moveSectionDown: '区块下移',
     contacts: '联系方式',
     photo: '照片',
     changePhoto: '更换照片',
@@ -96,6 +100,9 @@ const M = defineMessages(
     bullet: 'Bullet',
     insertAbove: 'Insert above',
     duplicate: 'Duplicate',
+    rename: 'Rename',
+    moveSectionUp: 'Move section up',
+    moveSectionDown: 'Move section down',
     contacts: 'Contacts',
     photo: 'Photo',
     changePhoto: 'Change photo',
@@ -130,16 +137,8 @@ function SectionTools({
   a: Actions
 }) {
   const t = useT(M)
-  const lang = useLang()
   const more = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const removed = () => {
-    a.removeSection(section.id)
-    toast(t.deleted(sectionLabel(section, lang)), {
-      label: t.undo,
-      run: () => undo(doc.id),
-    })
-  }
   return (
     <div className='e-sec-tools' onMouseDown={keep} contentEditable={false}>
       <button
@@ -163,43 +162,96 @@ function SectionTools({
         onClose={() => setOpen(false)}
         title={section.title}
       >
-        <div className='u-menu' role='menu'>
-          <div className='u-menu-label'>{t.layout}</div>
-          {(['entries', 'rows', 'text'] as const).map((layout) => (
-            <MenuItem
-              key={layout}
-              aria-checked={section.layout === layout}
-              onClick={() => {
-                a.setLayout(section.id, layout)
-                setOpen(false)
-              }}
-            >
-              {t[layout]}
-              {section.layout === layout ? ' ✓' : ''}
-            </MenuItem>
-          ))}
-          <div className='u-menu-sep' />
-          <MenuItem
-            icon={<EyeOff size={15} />}
-            onClick={() => {
-              a.toggleSection(section.id)
-              setOpen(false)
-            }}
-          >
-            {t.hideSection}
-          </MenuItem>
-          <MenuItem
-            icon={<Trash2 size={15} />}
-            danger
-            onClick={() => {
-              setOpen(false)
-              removed()
-            }}
-          >
-            {t.deleteSection}
-          </MenuItem>
-        </div>
+        <SectionMenu
+          doc={doc}
+          section={section}
+          a={a}
+          close={() => setOpen(false)}
+        />
       </Popover>
+    </div>
+  )
+}
+
+/** 区块菜单：改名、移动、换排版、隐藏、删除（页边「⋯」与右键共用） */
+export function SectionMenu({
+  doc,
+  section,
+  a,
+  close,
+}: {
+  doc: ResumeDoc
+  section: Section
+  a: Actions
+  close(): void
+}) {
+  const t = useT(M)
+  const lang = useLang()
+  const at = doc.sections.indexOf(section)
+  const run = (f: () => void) => () => {
+    close()
+    f()
+  }
+  return (
+    <div className='u-menu' role='menu'>
+      <MenuItem
+        icon={<Plus size={15} />}
+        onClick={run(() => a.addItem(section.id))}
+      >
+        {t.add(section.layout === 'rows')}
+      </MenuItem>
+      <MenuItem
+        icon={<PenLine size={15} />}
+        onClick={run(() => requestFocus(`${section.id}:title`))}
+      >
+        {t.rename}
+      </MenuItem>
+      <MenuItem
+        icon={<ArrowUp size={15} />}
+        disabled={at <= 0}
+        onClick={run(() => a.moveSection(section.id, at - 1))}
+      >
+        {t.moveSectionUp}
+      </MenuItem>
+      <MenuItem
+        icon={<ArrowDown size={15} />}
+        disabled={at === doc.sections.length - 1}
+        onClick={run(() => a.moveSection(section.id, at + 1))}
+      >
+        {t.moveSectionDown}
+      </MenuItem>
+      <div className='u-menu-sep' />
+      <div className='u-menu-label'>{t.layout}</div>
+      {(['entries', 'rows', 'text'] as const).map((layout) => (
+        <MenuItem
+          key={layout}
+          aria-checked={section.layout === layout}
+          onClick={run(() => a.setLayout(section.id, layout))}
+        >
+          {t[layout]}
+          {section.layout === layout ? ' ✓' : ''}
+        </MenuItem>
+      ))}
+      <div className='u-menu-sep' />
+      <MenuItem
+        icon={<EyeOff size={15} />}
+        onClick={run(() => a.toggleSection(section.id))}
+      >
+        {t.hideSection}
+      </MenuItem>
+      <MenuItem
+        icon={<Trash2 size={15} />}
+        danger
+        onClick={run(() => {
+          a.removeSection(section.id)
+          toast(t.deleted(sectionLabel(section, lang)), {
+            label: t.undo,
+            run: () => undo(doc.id),
+          })
+        })}
+      >
+        {t.deleteSection}
+      </MenuItem>
     </div>
   )
 }
@@ -217,8 +269,6 @@ function ItemTools({
   a: Actions
 }) {
   const t = useT(M)
-  const last = index === section.items.length - 1
-  const row = section.layout === 'rows'
   const more = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   return (
@@ -239,41 +289,10 @@ function ItemTools({
       )}
       <button
         type='button'
-        title={t.moveUp}
-        disabled={index === 0}
-        onClick={() => a.moveItem(section.id, item.id, -1)}
-      >
-        <ArrowUp size={13} />
-      </button>
-      <button
-        type='button'
-        title={t.moveDown}
-        disabled={last}
-        onClick={() => a.moveItem(section.id, item.id, 1)}
-      >
-        <ArrowDown size={13} />
-      </button>
-      <button
-        type='button'
         title={t.insertBelow}
-        onClick={() => a.addItem(section.id, section.items.indexOf(item) + 1)}
+        onClick={() => a.addItem(section.id, index + 1)}
       >
         <Plus size={13} />
-      </button>
-      <button
-        type='button'
-        title={item.hidden ? t.showItem(row) : t.hideItem(row)}
-        onClick={() => a.toggleItem(section.id, item.id)}
-      >
-        {item.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
-      </button>
-      <button
-        type='button'
-        className='is-danger'
-        title={t.deleteItem(row)}
-        onClick={() => a.removeItem(section.id, item.id)}
-      >
-        <Trash2 size={13} />
       </button>
       <button
         ref={more}
@@ -302,7 +321,7 @@ function ItemTools({
   )
 }
 
-/** 条目菜单：添加平时不占位的字段、插入、复制、隐藏、删除（工具条「⋯」与右键共用） */
+/** 条目菜单：添加平时不占位的字段、移动、插入、复制、隐藏、删除（工具条「⋯」与右键共用） */
 export function ItemMenu({
   section,
   item,
@@ -351,6 +370,21 @@ export function ItemMenu({
           <div className='u-menu-sep' />
         </>
       )}
+      <MenuItem
+        icon={<ArrowUp size={15} />}
+        disabled={at === 0}
+        onClick={run(() => a.moveItem(section.id, item.id, -1))}
+      >
+        {t.moveUp}
+      </MenuItem>
+      <MenuItem
+        icon={<ArrowDown size={15} />}
+        disabled={at === section.items.length - 1}
+        onClick={run(() => a.moveItem(section.id, item.id, 1))}
+      >
+        {t.moveDown}
+      </MenuItem>
+      <div className='u-menu-sep' />
       <MenuItem
         icon={<ArrowUpToLine size={15} />}
         onClick={run(() => a.addItem(section.id, at))}

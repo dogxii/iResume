@@ -94,6 +94,60 @@ test('设计模式：面板在纸面旁边、悬停先看效果、Esc 或点纸�
   await expect(page.locator('.e-fit')).not.toContainText('-')
 })
 
+test('右键菜单：条目与区块；选中文字时保留浏览器菜单；Shift+F10 用键盘打开', async ({
+  page,
+}) => {
+  await openHome(page)
+  await page.locator('.h-card-name').first().click()
+  const exp = page.locator('.e-paper .r-section[data-kind=experience]')
+  const entries = exp.locator('.r-entry')
+  const n = await entries.count()
+  const menu = page.locator('.u-ctx')
+
+  await entries
+    .first()
+    .locator('.r-bullets li')
+    .nth(1)
+    .click({ button: 'right' })
+  await expect(menu.getByRole('menuitem', { name: '上移' })).toBeDisabled()
+  await menu.getByRole('menuitem', { name: '复制一份' }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(entries).toHaveCount(n + 1)
+
+  // 区块标题上右键：区块菜单
+  const kinds = () =>
+    page
+      .locator('.e-paper .r-section')
+      .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.kind))
+  const before = await kinds()
+  await page
+    .locator('.e-paper .r-section[data-kind=projects] .r-heading')
+    .click({ button: 'right' })
+  await menu.getByRole('menuitem', { name: '区块上移' }).click()
+  const after = await kinds()
+  const i = before.indexOf('projects')
+  expect(after[i - 1]).toBe('projects')
+
+  // 选中了文字：不拦截，方便复制
+  const title = entries.first().locator('.r-title')
+  await title.selectText()
+  await title.click({ button: 'right' })
+  await expect(menu).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await title.click()
+  await page.keyboard.press('Shift+F10')
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('menuitem').first()).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(
+    menu.getByRole('menuitem', { name: /^删除这一条/ })
+  ).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(title).toBeFocused()
+})
+
 test.describe('笔记本尺寸', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 

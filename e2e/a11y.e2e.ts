@@ -40,6 +40,12 @@ test('无障碍：编辑器与面板', async ({ page }) => {
   await page.locator('.h-card-name').first().click()
   await expect(page.locator('.e-paper .r-paper')).toBeVisible()
   await audit(page, '编辑器')
+  await page
+    .locator('.e-paper .r-section[data-kind=experience] .r-entry')
+    .first()
+    .click({ button: 'right' })
+  await audit(page, '右键菜单')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '设计', exact: true }).click()
   for (const name of ['主题', '版式', '字体', '颜色', '间距']) {
     await page.getByRole('tab', { name }).click()

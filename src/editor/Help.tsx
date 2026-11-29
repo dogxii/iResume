@@ -55,7 +55,7 @@ const CONTENT: Record<
       },
       {
         title: '悬停出现工具',
-        body: '鼠标移到条目或区块上，旁边会出现工具：上移、下移、在下方插入、隐藏、删除。城市、链接、技术栈在条目的「⋯」里添加。',
+        body: '鼠标移到条目上，旁边会出现拖动柄、「+」和「⋯」。移动、复制、隐藏、删除，以及添加城市、链接、技术栈，都在「⋯」里；也可以直接在条目或区块标题上右键。',
       },
       {
         title: '设计模式调排版',
@@ -85,6 +85,7 @@ const CONTENT: Record<
           ['Backspace', '在要点开头：与上一条合并'],
           ['↑ ↓', '在要点之间移动'],
           ['Esc', '结束编辑'],
+          ['{shift} F10', '打开条目 / 区块菜单（也可以右键）'],
           ['**文字**', '加粗'],
         ],
       },
@@ -98,7 +99,7 @@ const CONTENT: Record<
       },
       {
         title: 'Tools appear on hover',
-        body: 'Hover an entry or section to reveal its tools: move up, move down, insert below, hide, delete. Add a location, links or tech stack from the entry’s “⋯” menu.',
+        body: 'Hover an entry to reveal a drag handle, “+” and “⋯”. Move, duplicate, hide, delete, or add a location, links or tech stack from “⋯” — or just right-click an entry or section heading.',
       },
       {
         title: 'Style in Design mode',
@@ -131,6 +132,7 @@ const CONTENT: Record<
           ],
           ['↑ ↓', 'Move between bullets'],
           ['Esc', 'Stop editing'],
+          ['{shift} F10', 'Entry / section menu (or right-click)'],
           ['**text**', 'Bold'],
         ],
       },

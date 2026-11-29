@@ -26,7 +26,9 @@ import {
   X,
 } from 'lucide-react'
 import {
+  type MouseEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -55,6 +57,7 @@ import {
 } from '../store/store'
 import { pagePx } from '../theme/css'
 import type { Theme } from '../theme/types'
+import { ContextMenu } from '../ui/ContextMenu'
 import { IconButton, MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { toast } from '../ui/toast'
@@ -70,7 +73,7 @@ import { FIT_STEPS, FIT_TARGET, type Measure, measurePaper } from './measure'
 import { focusTarget, MarginNotes, NotesList } from './Notes'
 import { AddSection, Outline } from './Outline'
 import { Pages } from './Pages'
-import { paperTools } from './PaperTools'
+import { ItemMenu, paperTools, SectionMenu, sectionLabel } from './PaperTools'
 import { download, printResume, safeFilename } from './print'
 import {
   ColorPanel,
@@ -135,6 +138,7 @@ const M = defineMessages(
     fit: (n: number) => `压缩到${ZH_PAGES[n]}`,
     notes: '建议',
     rules: '批注规则',
+    itemMenu: '条目操作',
     hideNotes: `收起建议 (${hotkey('/')})`,
     showNotes: `展开建议 (${hotkey('/')})`,
     notesN: (n: number) => `建议 ${n}`,
@@ -195,6 +199,7 @@ const M = defineMessages(
     fit: (n: number) => `Fit to ${EN_PAGES[n]}`,
     notes: 'Tips',
     rules: 'Tip rules',
+    itemMenu: 'Entry actions',
     hideNotes: `Hide tips (${hotkey('/')})`,
     showNotes: `Show tips (${hotkey('/')})`,
     notesN: (n: number) => `Tips ${n}`,
@@ -506,6 +511,18 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
         setPreview(false)
       } else if (e.key === 'Escape' && design && !panel) {
         switchMode('write')
+      } else if (
+        ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') &&
+        !design &&
+        !preview &&
+        !mobile &&
+        e.target instanceof HTMLElement &&
+        paperRef.current?.contains(e.target)
+      ) {
+        // 部分浏览器不会把 Shift+F10 变成 contextmenu 事件，这里自己处理
+        e.preventDefault()
+        const r = e.target.getBoundingClientRect()
+        openCtxAt(e.target, r.left, r.bottom + 4)
       } else if (e.key === '?' && !mod && !isTyping(e.target)) {
         e.preventDefault()
         setPanel(null)
@@ -577,6 +594,42 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     match: t.match,
     rules: t.rules,
   }
+
+  // —— 右键菜单：条目、区块；选中了文字或按住 Shift 时保留浏览器菜单 ——
+  const [ctx, setCtx] = useState<{
+    x: number
+    y: number
+    sectionId: string
+    itemId?: string
+  } | null>(null)
+  const closeCtx = useCallback(() => setCtx(null), [])
+  /** 在 el 所属的条目或区块上打开菜单；不在区块里（如页眉）返回 false */
+  const openCtxAt = (el: HTMLElement, x: number, y: number) => {
+    const sec = el.closest<HTMLElement>('[data-section]')
+    const sectionId = sec?.dataset.section
+    if (!sec || !sectionId) return false
+    const itemEl = el.closest<HTMLElement>('[data-item]')
+    setCtx({
+      x,
+      y,
+      sectionId,
+      itemId: itemEl && sec.contains(itemEl) ? itemEl.dataset.item : undefined,
+    })
+    return true
+  }
+  const openCtx = (e: MouseEvent) => {
+    if (e.shiftKey && e.button === 2) return
+    const sel = getSelection()
+    if (sel && !sel.isCollapsed) return
+    const el = e.target as HTMLElement
+    // 键盘触发的 contextmenu 没有鼠标坐标，贴着当前元素
+    const r = el.getBoundingClientRect()
+    const [x, y] =
+      e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left, r.bottom + 4]
+    if (openCtxAt(el, x, y)) e.preventDefault()
+  }
+  const ctxSection = ctx && doc.sections.find((s) => s.id === ctx.sectionId)
+  const ctxItem = ctx && ctxSection?.items.find((i) => i.id === ctx.itemId)
 
   const activeSection =
     active?.itemId === 'profile' ? 'profile' : active?.sectionId
@@ -857,6 +910,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               style={{ zoom }}
               title={design ? t.backToWrite : undefined}
               onClick={design ? () => switchMode('write') : undefined}
+              onContextMenu={design || preview || mobile ? undefined : openCtx}
             >
               {preview ? (
                 <>
@@ -1029,6 +1083,29 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             {panelBody[id]}
           </Popover>
         )
+      )}
+      {ctx && ctxSection && (
+        <ContextMenu
+          at={ctx}
+          label={ctxItem ? t.itemMenu : sectionLabel(ctxSection, lang)}
+          onClose={closeCtx}
+        >
+          {ctxItem ? (
+            <ItemMenu
+              section={ctxSection}
+              item={ctxItem}
+              a={a}
+              close={closeCtx}
+            />
+          ) : (
+            <SectionMenu
+              doc={doc}
+              section={ctxSection}
+              a={a}
+              close={closeCtx}
+            />
+          )}
+        </ContextMenu>
       )}
       <Popover
         anchor={anchors.current.rules ?? anchors.current.notes ?? null}
