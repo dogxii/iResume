@@ -58,8 +58,8 @@ const CONTENT: Record<
         body: '鼠标移到条目或区块上，旁边会出现工具：上移、下移、在下方插入、隐藏、删除。城市、链接、技术栈在条目的「⋯」里添加。',
       },
       {
-        title: '底部调排版',
-        body: '底部工具栏可以换主题、版式、字体、颜色和间距，右边的批注会提示可以改进的写法。写完按 {mod}P 导出 PDF。',
+        title: '设计模式调排版',
+        body: '点顶部的「设计」（{mod}E）换主题、版式、字体、颜色和间距，面板在纸面旁边，改动立刻看得到；右边的批注会提示可以改进的写法。写完按 {mod}P 导出 PDF。',
       },
     ],
     groups: [
@@ -70,8 +70,9 @@ const CONTENT: Record<
           ['{mod} {shift} Z', '重做'],
           ['{mod} S', '立即保存（平时会自动保存）'],
           ['{mod} P', '导出 PDF'],
+          ['{mod} E', '切换写作 / 设计'],
           ['{mod} \\', '展开 / 收起大纲'],
-          ['Esc', '关闭面板、退出预览'],
+          ['Esc', '关闭面板、退出预览、回到写作'],
           ['?', '打开这个面板'],
         ],
       },
@@ -99,8 +100,8 @@ const CONTENT: Record<
         body: 'Hover an entry or section to reveal its tools: move up, move down, insert below, hide, delete. Add a location, links or tech stack from the entry’s “⋯” menu.',
       },
       {
-        title: 'Style from the dock',
-        body: 'Use the dock at the bottom to change theme, layout, fonts, colors and spacing; notes in the margin suggest improvements. Press {mod}P to export a PDF.',
+        title: 'Style in Design mode',
+        body: 'Click “Design” at the top ({mod}E) to change theme, layout, fonts, colors and spacing. The panel sits beside the page so you see every change; notes in the margin suggest improvements. Press {mod}P to export a PDF.',
       },
     ],
     groups: [
@@ -111,8 +112,9 @@ const CONTENT: Record<
           ['{mod} {shift} Z', 'Redo'],
           ['{mod} S', 'Save now (saving is automatic)'],
           ['{mod} P', 'Export PDF'],
+          ['{mod} E', 'Switch Write / Design'],
           ['{mod} \\', 'Show / hide the outline'],
-          ['Esc', 'Close panels, leave preview'],
+          ['Esc', 'Close panels, leave preview, back to writing'],
           ['?', 'Open this panel'],
         ],
       },

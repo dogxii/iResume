@@ -5,7 +5,7 @@ test('新建空白简历：直接在纸面上编辑、拆分要点、撤销', as
   const errors = watchErrors(page)
   await openHome(page)
   await page.getByRole('button', { name: '空白简历' }).click()
-  const name = page.locator('.r-name')
+  const name = page.locator('.e-paper .r-name')
   await name.click()
   await page.keyboard.type('王小雨')
   await expect(name).toHaveText('王小雨')
@@ -51,13 +51,47 @@ test('新建空白简历：直接在纸面上编辑、拆分要点、撤销', as
 test('切换主题与一页适配', async ({ page }) => {
   await openHome(page)
   await page.locator('.h-grid.is-themes .h-card').first().click()
-  await page.getByRole('button', { name: '主题' }).click()
+  await page.getByRole('button', { name: '设计', exact: true }).click()
   await page.locator('.e-gallery-item', { hasText: '双栏' }).first().click()
   await expect(page.locator('.e-paper .r-paper')).toHaveAttribute(
     'data-layout',
     'aside-left'
   )
   await expect(page.locator('.e-fit')).toContainText('1 页')
+})
+
+test('设计模式：面板在纸面旁边、悬停先看效果、Esc 或点纸面回到写作', async ({
+  page,
+}) => {
+  await openHome(page)
+  await page.locator('.h-card-name').first().click()
+  const paper = page.locator('.e-paper .r-paper')
+  await expect(paper).toHaveAttribute('data-editable')
+  await page.keyboard.press('ControlOrMeta+e')
+  const panel = page.locator('aside.e-design')
+  await expect(panel).toBeVisible()
+  // 设计模式下纸面只看不改，面板不遮挡纸面
+  await expect(paper).not.toHaveAttribute('data-editable')
+  const [p, d] = await Promise.all([paper.boundingBox(), panel.boundingBox()])
+  expect(p && d && p.x + p.width <= d.x).toBe(true)
+
+  const layout = await paper.getAttribute('data-layout')
+  await page.locator('.e-gallery-item', { hasText: '双栏' }).first().hover()
+  await expect(paper).toHaveAttribute('data-layout', 'aside-left')
+  await page.mouse.move(5, 450)
+  await expect(paper).toHaveAttribute('data-layout', layout ?? '')
+
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(paper).toHaveAttribute('data-editable')
+
+  await page.getByRole('button', { name: '设计', exact: true }).click()
+  await page.getByRole('tab', { name: '颜色' }).click()
+  await expect(page.getByRole('tabpanel')).toContainText('强调色')
+  await paper.click()
+  await expect(panel).toBeHidden()
+  await expect(page.locator('.e-fit')).toContainText('1 页')
+  await expect(page.locator('.e-fit')).not.toContainText('-')
 })
 
 test.describe('笔记本尺寸', () => {

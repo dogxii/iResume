@@ -233,8 +233,29 @@ function Thumb({ doc, theme }: { doc: ResumeDoc; theme: Theme }) {
   )
 }
 
-export function ThemeGallery({ doc, a }: P) {
+export function ThemeGallery({
+  doc,
+  a,
+  onPreview,
+}: P & {
+  /** 悬停 / 聚焦主题卡片时先在纸面上预览，移开恢复（null） */
+  onPreview?(theme: Theme | null): void
+}) {
   const t = useT(M)
+  /** 预览与应用：悬停、聚焦时预览；点击后应用并结束预览 */
+  const pick = (theme: Theme) => {
+    const next = adopt(theme, doc.theme)
+    return {
+      onMouseEnter: () => onPreview?.(next),
+      onMouseLeave: () => onPreview?.(null),
+      onFocus: () => onPreview?.(next),
+      onBlur: () => onPreview?.(null),
+      onClick: () => {
+        onPreview?.(null)
+        a.setTheme(next)
+      },
+    }
+  }
   const lang = useLang()
   const saved = useApp((s) => s.themes)
   const file = useRef<HTMLInputElement>(null)
@@ -252,7 +273,7 @@ export function ThemeGallery({ doc, a }: P) {
               key={theme.preset}
               type='button'
               className={`e-gallery-item ${on ? 'is-on' : ''}`}
-              onClick={() => a.setTheme(adopt(theme, doc.theme))}
+              {...pick(theme)}
               title={presetBlurb(meta, lang)}
             >
               <Thumb doc={doc} theme={adopt(theme, doc.theme)} />
@@ -268,10 +289,7 @@ export function ThemeGallery({ doc, a }: P) {
             key={`${theme.name}-${index}`}
             className='e-gallery-item is-saved'
           >
-            <button
-              type='button'
-              onClick={() => a.setTheme(adopt(theme, doc.theme))}
-            >
+            <button type='button' {...pick(theme)}>
               <Thumb doc={doc} theme={adopt(theme, doc.theme)} />
               <span className='e-gallery-name'>{themeName(theme, lang)}</span>
             </button>

@@ -13,6 +13,7 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  PenLine,
   Printer,
   Redo2,
   Ruler,
@@ -50,11 +51,13 @@ import {
   useSnapshots,
 } from '../store/store'
 import { pagePx } from '../theme/css'
+import type { Theme } from '../theme/types'
 import { IconButton, MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { toast } from '../ui/toast'
 import { useMedia } from '../ui/useMedia'
 import { actions } from './actions'
+import { DesignPanel, type DesignTab } from './DesignPanel'
 import { useItemDrop } from './dragItems'
 import { HelpButton, hotkey, ShortcutsDialog, Tips, tipsDone } from './Help'
 import { MarksBar, type MarksBase, MarksLayer } from './Marks'
@@ -124,6 +127,10 @@ const M = defineMessages(
     fit: '压缩到一页',
     notes: '建议',
     notesN: (n: number) => `建议 ${n}`,
+    mode: '写作或设计',
+    write: '写作',
+    modeHint: `切换写作 / 设计（${hotkey('E')}）`,
+    backToWrite: '点击回到写作',
   },
   {
     cantFit: 'Can’t compress any further — try trimming some content',
@@ -176,6 +183,10 @@ const M = defineMessages(
     fit: 'Fit to one page',
     notes: 'Tips',
     notesN: (n: number) => `Tips ${n}`,
+    mode: 'Write or design',
+    write: 'Write',
+    modeHint: `Switch between writing and design (${hotkey('E')})`,
+    backToWrite: 'Click to go back to writing',
   }
 )
 
@@ -253,6 +264,21 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const [showTips, setShowTips] = useState(() => !tipsDone())
   const [keysOpen, setKeysOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  /** 写作：编辑内容；设计：右侧是设计面板，纸面只读、与面板并排 */
+  const [mode, setMode] = useState<'write' | 'design'>('write')
+  const [designTab, setDesignTab] = useState<DesignTab>('theme')
+  const [previewTheme, setPreviewTheme] = useState<Theme | null>(null)
+  const design = mode === 'design' && !mobile && !preview
+  const switchMode = (next: 'write' | 'design') => {
+    setPanel(null)
+    setPreviewTheme(null)
+    setMode(next)
+  }
+  /** 纸面上显示的内容：设计模式下悬停主题时先换上预览 */
+  const shown = useMemo(
+    () => (design && previewTheme ? { ...doc, theme: previewTheme } : doc),
+    [design, previewTheme, doc]
+  )
   const paperRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const deskRef = useRef<HTMLDivElement>(null)
@@ -308,8 +334,8 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     setPanel('match')
   }, [])
   // 宽屏常驻批注列：列宽固定，出现 / 消失批注时纸面不会忽大忽小
-  const showMarginNotes = wide && !mobile && !preview
-  const outline = wide && !preview && outlineOpen
+  const showMarginNotes = wide && !mobile && !preview && !design
+  const outline = wide && !preview && !design && outlineOpen
   const toggleOutline = () =>
     setOutlineOpen((v) => {
       writeOutlinePref(!v)
@@ -343,13 +369,14 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   useLayoutEffect(() => {
     const paper = paperRef.current?.querySelector<HTMLElement>('.r-paper')
     if (!paper || mobile) return
-    const run = () => setMeasure(measurePaper(paper, doc.theme))
+    const run = () => setMeasure(measurePaper(paper, shown.theme))
     run()
     const ro = new ResizeObserver(run)
     ro.observe(paper)
     void document.fonts?.ready.then(run)
     return () => ro.disconnect()
-  }, [doc, mobile, preview])
+    // 切换写作 / 设计会换掉纸面元素，要重新挂上观察
+  }, [shown, mobile, preview, design])
 
   const fitOnePage = () => {
     const paper = paperRef.current?.querySelector<HTMLElement>('.r-paper')
@@ -439,8 +466,13 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       } else if (mod && e.key === '\\' && wide && !preview) {
         e.preventDefault()
         toggleOutline()
+      } else if (mod && e.key.toLowerCase() === 'e' && !mobile && !preview) {
+        e.preventDefault()
+        switchMode(design ? 'write' : 'design')
       } else if (e.key === 'Escape' && preview) {
         setPreview(false)
+      } else if (e.key === 'Escape' && design && !panel) {
+        switchMode('write')
       } else if (e.key === '?' && !mod && !isTyping(e.target)) {
         e.preventDefault()
         setPanel(null)
@@ -554,6 +586,24 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
                   : t.saved}
             </span>
           </div>
+          {!mobile && (
+            <fieldset className='e-mode' aria-label={t.mode} title={t.modeHint}>
+              <button
+                type='button'
+                aria-pressed={!design}
+                onClick={() => switchMode('write')}
+              >
+                <PenLine size={15} /> {t.write}
+              </button>
+              <button
+                type='button'
+                aria-pressed={design}
+                onClick={() => switchMode('design')}
+              >
+                <Palette size={15} /> {t.design}
+              </button>
+            </fieldset>
+          )}
           <div className='e-top-right'>
             <IconButton
               label={t.undo}
@@ -713,7 +763,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
         />
       )}
       <div className='e-body'>
-        {wide && !preview && (
+        {wide && !preview && !design && (
           <Outline
             doc={doc}
             a={a}
@@ -739,10 +789,13 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             ref={stageRef}
             style={{ paddingRight: notesW }}
           >
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: 键盘用 Esc 或快捷键回到写作 */}
             <div
-              className={`e-paper ${preview && measure && !mobile ? 'is-paged' : ''}`}
+              className={`e-paper ${preview && measure && !mobile ? 'is-paged' : ''} ${design ? 'is-design' : ''}`}
               ref={paperRef}
               style={{ zoom }}
+              title={design ? t.backToWrite : undefined}
+              onClick={design ? () => switchMode('write') : undefined}
             >
               {preview ? (
                 <>
@@ -751,6 +804,8 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
                   </div>
                   {measure && !mobile && <Pages doc={doc} measure={measure} />}
                 </>
+              ) : design ? (
+                <Resume doc={shown} />
               ) : (
                 <EditContext.Provider value={editApi}>
                   <Resume
@@ -797,12 +852,21 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               />
             )}
           </div>
-          {!preview && !outline && (
+          {!preview && !design && !outline && (
             <div className='e-inline-add'>
               <AddSection doc={doc} a={a} />
             </div>
           )}
         </div>
+        {design && (
+          <DesignPanel
+            doc={doc}
+            a={a}
+            tab={designTab}
+            onTab={setDesignTab}
+            onPreview={setPreviewTheme}
+          />
+        )}
       </div>
 
       {preview ? (
@@ -824,15 +888,22 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
           </button>
         </div>
       ) : (
-        <div className='e-dock' role='toolbar' aria-label={t.design}>
-          {dockBtn('theme', <Sparkles size={16} />, t.theme)}
-          {dockBtn('layout', <Columns3 size={16} />, t.layout)}
-          {dockBtn('type', <Type size={16} />, t.type)}
-          {dockBtn('color', <Palette size={16} />, t.color)}
-          {dockBtn('space', <Ruler size={16} />, t.spaceShort)}
+        <div
+          className={`e-dock ${mobile ? '' : 'is-status'}`}
+          role='toolbar'
+          aria-label={t.design}
+        >
+          {mobile && (
+            <>
+              {dockBtn('theme', <Sparkles size={16} />, t.theme)}
+              {dockBtn('layout', <Columns3 size={16} />, t.layout)}
+              {dockBtn('type', <Type size={16} />, t.type)}
+              {dockBtn('color', <Palette size={16} />, t.color)}
+              {dockBtn('space', <Ruler size={16} />, t.spaceShort)}
+            </>
+          )}
           {!mobile && measure && (
             <>
-              <span className='e-dock-sep' />
               <span
                 className={`e-fit ${measure.pages > 1 ? 'is-over' : ''}`}
                 title={t.pageFill(
@@ -855,7 +926,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               )}
             </>
           )}
-          {!showMarginNotes && !preview && (
+          {!showMarginNotes && !preview && !design && (
             <>
               <span className='e-dock-sep' />
               {dockBtn(
@@ -884,7 +955,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
           </Popover>
         )
       )}
-      {!preview && !mobile && (
+      {!preview && !mobile && !design && (
         <div className='e-help'>
           {showTips && <Tips onDone={() => setShowTips(false)} />}
           <HelpButton onClick={() => setKeysOpen(true)} />

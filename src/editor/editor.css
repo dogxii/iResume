@@ -6,36 +6,77 @@
   background: var(--desk);
 }
 
-/* —— 顶栏：浮在桌面上、透明；纸面滚到下面时才出现磨砂底 —— */
+/* —— 顶栏：左中右三组悬浮胶囊，纸面可以滚到它们下面 —— */
 .e-top {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 10px;
+  left: 10px;
+  right: 10px;
   z-index: 15;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  height: 52px;
-  padding: 0 10px 0 8px;
-  border-bottom: 1px solid transparent;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
+  pointer-events: none;
 }
-.e-top.is-scrolled {
-  background: color-mix(in srgb, var(--desk) 88%, transparent);
-  border-bottom-color: var(--border);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+.e-top > * {
+  pointer-events: auto;
 }
 .e-top-left,
-.e-top-right {
+.e-top-right,
+.e-mode {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.78);
+  backdrop-filter: saturate(1.6) blur(16px);
+  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+.e-top-left {
+  justify-self: start;
+}
+.e-top-right {
+  justify-self: end;
+}
+/* 纸面滚到顶栏下面时，胶囊变得更实、带投影 */
+.e-top.is-scrolled :is(.e-top-left, .e-top-right, .e-mode) {
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: var(--shadow-float);
+}
+
+/* 写作 | 设计 */
+.e-mode {
+  margin: 0;
+  padding: 4px;
+  gap: 2px;
+}
+.e-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.e-mode button:hover {
+  color: var(--text);
+}
+.e-mode button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-fg);
 }
 .e-top-left .u-logo {
   margin: 0 6px 0 2px;
@@ -462,7 +503,84 @@ button.e-outline-row > .e-outline-name {
   color: var(--text-3);
 }
 
-/* —— 底部 Dock —— */
+/* —— 设计模式：右侧设计栏与纸面并排 —— */
+.e-design {
+  position: relative;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  flex: none;
+  margin: 64px 10px 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  animation: e-design-in 0.2s ease-out;
+}
+@keyframes e-design-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.e-design-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.e-design-tabs button {
+  flex: 1;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.e-design-tabs button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.e-design-tabs button.is-on {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.e-design-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+}
+.e-design-hint {
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 12px;
+}
+/* 面板内容原本是浮层尺寸，放进设计栏后铺满宽度 */
+.e-design .e-panel {
+  width: 100%;
+  padding: 0;
+}
+.e-design .e-gallery {
+  grid-template-columns: repeat(2, 1fr);
+  padding: 0;
+}
+/* 设计模式下纸面只读：点一下回到写作 */
+.e-paper.is-design {
+  cursor: text;
+}
+
+/* —— 底部 Dock（手机）/ 状态条（桌面：页数与一页适配） —— */
 .e-dock {
   position: fixed;
   left: 50%;
@@ -479,6 +597,13 @@ button.e-outline-row > .e-outline-name {
   -webkit-backdrop-filter: saturate(1.8) blur(18px);
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
+}
+.e-dock.is-status {
+  padding: 4px 6px;
+  border-radius: 13px;
+}
+.e-dock.is-status:not(:has(*)) {
+  display: none;
 }
 .e-dock-btn {
   display: inline-flex;
@@ -834,10 +959,31 @@ button.e-outline-row > .e-outline-name {
   }
 }
 
-/* —— 手机：流式纸面 —— */
+/* —— 手机：顶栏是贴顶的一整条，不分胶囊 —— */
 .e-app.is-mobile .e-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
   height: 48px;
   padding: 0 6px;
+  pointer-events: auto;
+}
+.e-app.is-mobile :is(.e-top-left, .e-top-right) {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.e-app.is-mobile .e-top.is-scrolled {
+  background: color-mix(in srgb, var(--desk) 88%, transparent);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: saturate(1.6) blur(16px);
+  -webkit-backdrop-filter: saturate(1.6) blur(16px);
 }
 .e-app.is-mobile .e-docname {
   width: auto;

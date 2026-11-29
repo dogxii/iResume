@@ -61,7 +61,20 @@ test('英文界面：首页、示例简历与新建简历', async ({ page }) => 
   ).toContainText('Experience')
   await expect(page.getByRole('button', { name: /^Undo \(/ })).toBeVisible()
   expect((await chromeText(page)).filter((t) => CJK.test(t))).toEqual([])
-  for (const name of ['Theme', 'Layout', 'Version history', 'Job match']) {
+  await page.getByRole('button', { name: 'Design', exact: true }).click()
+  for (const name of ['Theme', 'Layout', 'Type', 'Color', 'Spacing']) {
+    await page.getByRole('tab', { name }).click()
+    // 「日期格式」里的中文写法示例（2023年7月）本身就是选项内容
+    expect(
+      (await chromeText(page)).filter(
+        (t) => CJK.test(t) && !/^\d{4}年\d{1,2}月$/.test(t)
+      ),
+      `Design · ${name}`
+    ).toEqual([])
+  }
+  await audit(page, 'Design (en)')
+  await page.keyboard.press('Escape')
+  for (const name of ['Version history', 'Job match']) {
     await page.getByRole('button', { name, exact: true }).first().click()
     expect(
       (await chromeText(page)).filter((t) => CJK.test(t)),

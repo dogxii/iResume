@@ -50,7 +50,7 @@ test('主题分享链接', async ({ page, browser }) => {
   })
   await openHome(page)
   await page.locator('.h-grid.is-themes .h-card').nth(2).click()
-  await page.getByRole('button', { name: '主题' }).click()
+  await page.getByRole('button', { name: '设计', exact: true }).click()
   await page.getByLabel('复制主题分享链接').click()
   const link = await page.evaluate(
     () => (window as unknown as { copied?: string }).copied ?? ''
