@@ -64,3 +64,46 @@ test('主题分享链接', async ({ page, browser }) => {
   await expect(other.getByText(/已保存主题/)).toBeVisible()
   await other.close()
 })
+
+test('批注栏：可以收起并记住；规则可以关掉，设置对所有简历生效', async ({
+  page,
+}) => {
+  await openHome(page)
+  await page.getByRole('button', { name: '空白简历' }).click()
+  const exp = page.locator('.e-paper .r-section[data-kind=experience]')
+  await exp.locator('.r-title').first().click()
+  await page.keyboard.type('星图科技')
+  await exp.locator('.r-bullets .f').first().click()
+  await page.keyboard.type('参与平台开发')
+  const weak = page.locator('.e-notes .e-note', { hasText: '开头偏弱' })
+  await expect(weak).toBeVisible()
+
+  await page.getByRole('button', { name: '批注规则' }).click()
+  await page.locator('.u-toggle', { hasText: '弱动词开头' }).click()
+  await expect(weak).toHaveCount(0)
+  await page.getByRole('button', { name: '两页' }).click()
+  await page.keyboard.press('Escape')
+
+  // 收起后边上仍显示数量；刷新后保持收起
+  await page.keyboard.press('ControlOrMeta+/')
+  await expect(page.locator('.e-notes')).toHaveCount(0)
+  const tab = page.getByRole('button', { name: /^展开建议/ })
+  await expect(tab).toContainText(/\d/)
+  await page.reload()
+  await expect(tab).toBeVisible()
+  await tab.click()
+  await expect(page.locator('.e-notes .e-note').first()).toBeVisible()
+  await expect(weak).toHaveCount(0)
+
+  await page.getByRole('button', { name: '批注规则' }).click()
+  await expect(page.getByRole('button', { name: '两页' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  await page.getByRole('button', { name: '恢复推荐设置' }).click()
+  await expect(weak).toBeVisible()
+  await expect(page.getByRole('button', { name: '一页' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+})

@@ -2,6 +2,7 @@ import { defineMessages, tr } from '../i18n'
 import { dateOrdinal, parseDate } from '../model/dates'
 import { plainText } from '../model/inline'
 import type { Item, ResumeDoc, Section } from '../model/types'
+import { type LintSettings, RECOMMENDED } from './settings'
 
 export type Level = 'warn' | 'tip'
 
@@ -103,7 +104,12 @@ function hash(text: string): string {
 const visualLength = (text: string) =>
   [...text].reduce((n, ch) => n + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : 0.55), 0)
 
-function itemRules(section: Section, item: Item, doc: ResumeDoc): Suggestion[] {
+function itemRules(
+  section: Section,
+  item: Item,
+  doc: ResumeDoc,
+  settings: LintSettings
+): Suggestion[] {
   const t = tr(M)
   const out: Suggestion[] = []
   const bullets = item.bullets.map(plainText).filter((b) => b.trim())
@@ -145,7 +151,7 @@ function itemRules(section: Section, item: Item, doc: ResumeDoc): Suggestion[] {
         )
       }
     })
-    if (bullets.length > 6) {
+    if (bullets.length > settings.maxBullets) {
       out.push(
         make('too-many', 'tip', t.tooManyTitle(bullets.length), t.tooManyDetail)
       )
@@ -156,7 +162,7 @@ function itemRules(section: Section, item: Item, doc: ResumeDoc): Suggestion[] {
   }
 
   bullets.forEach((b, index) => {
-    const limit = doc.locale === 'en' ? 120 : 70
+    const limit = settings.long[doc.locale]
     if (visualLength(b) > limit) {
       out.push(make('long', 'tip', t.longTitle, t.longDetail, index, b))
     }
@@ -193,7 +199,10 @@ function itemRules(section: Section, item: Item, doc: ResumeDoc): Suggestion[] {
   return out
 }
 
-export function lint(doc: ResumeDoc): Suggestion[] {
+export function lint(
+  doc: ResumeDoc,
+  settings: LintSettings = RECOMMENDED
+): Suggestion[] {
   const t = tr(M)
   const out: Suggestion[] = []
   const contacts = doc.profile.contacts.filter((c) => c.value.trim())
@@ -228,7 +237,8 @@ export function lint(doc: ResumeDoc): Suggestion[] {
   for (const section of doc.sections) {
     if (section.hidden) continue
     const items = section.items.filter((i) => !i.hidden)
-    for (const item of items) out.push(...itemRules(section, item, doc))
+    for (const item of items)
+      out.push(...itemRules(section, item, doc, settings))
 
     if (section.kind === 'experience' && section.layout === 'entries') {
       const starts = items.map((i) => dateOrdinal(i.start))
@@ -269,5 +279,6 @@ export function lint(doc: ResumeDoc): Suggestion[] {
     }
   }
   const dismissed = new Set(doc.dismissed)
-  return out.filter((s) => !dismissed.has(s.id))
+  const off = new Set(settings.off)
+  return out.filter((s) => !dismissed.has(s.id) && !off.has(s.rule))
 }

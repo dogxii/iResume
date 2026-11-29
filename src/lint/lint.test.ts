@@ -3,6 +3,7 @@ import { getLang, setLang } from '../i18n'
 import { createDoc, newItem, newSection } from '../model/defaults'
 import type { ResumeDoc } from '../model/types'
 import { lint } from './index'
+import { RECOMMENDED } from './settings'
 
 function docWith(bullets: string[], patch = {}): ResumeDoc {
   const doc = createDoc({ sample: true })
@@ -97,6 +98,22 @@ describe('lint', () => {
     expect(lint(doc)).toEqual([])
     doc.sections[0].items[0].bullets = ['参与设计']
     expect(lint(doc).length).toBeGreaterThan(0)
+  })
+
+  it('follows rule settings: switches and thresholds', () => {
+    const doc = docWith([
+      '参与平台开发，覆盖 3 条业务线',
+      '主导重构，首屏提速 40%',
+      '推动单测落地，缺陷下降 30%',
+    ])
+    const r = (patch: Partial<typeof RECOMMENDED>) =>
+      lint(doc, { ...RECOMMENDED, ...patch }).map((s) => s.rule)
+    expect(r({})).toEqual(['weak-verb'])
+    expect(r({ off: ['weak-verb'] })).toEqual([])
+    expect(r({ maxBullets: 2 })).toContain('too-many')
+    expect(r({ long: { zh: 10, en: 120 } })).toContain('long')
+    // 英文阈值不影响中文简历
+    expect(r({ long: { zh: 70, en: 10 } })).not.toContain('long')
   })
 
   it('skips hidden sections', () => {

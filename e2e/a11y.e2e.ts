@@ -46,7 +46,7 @@ test('无障碍：编辑器与面板', async ({ page }) => {
     await audit(page, `设计·${name}`)
   }
   await page.keyboard.press('Escape')
-  for (const name of ['历史版本', '岗位匹配']) {
+  for (const name of ['批注规则', '历史版本', '岗位匹配']) {
     await page.getByRole('button', { name, exact: true }).first().click()
     await audit(page, `${name}面板`)
     await page.keyboard.press('Escape')

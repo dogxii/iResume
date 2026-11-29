@@ -13,10 +13,12 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
   PenLine,
   Printer,
   Redo2,
   Ruler,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Type,
@@ -36,6 +38,7 @@ import { toJsonResume } from '../export/jsonresume'
 import { toMarkdown, toPlainText } from '../export/markdown'
 import { defineMessages, useLang, useT } from '../i18n'
 import { lint } from '../lint'
+import { useLintSettings } from '../lint/settings'
 import { toBundle } from '../migrate'
 import { computeMarks } from '../model/marks'
 import type { ResumeDoc } from '../model/types'
@@ -60,6 +63,7 @@ import { actions } from './actions'
 import { DesignPanel, type DesignTab } from './DesignPanel'
 import { useItemDrop } from './dragItems'
 import { HelpButton, hotkey, ShortcutsDialog, Tips, tipsDone } from './Help'
+import { LintRules } from './LintRules'
 import { MarksBar, type MarksBase, MarksLayer } from './Marks'
 import { MatchPanel } from './Match'
 import { FIT_STEPS, FIT_TARGET, type Measure, measurePaper } from './measure'
@@ -78,12 +82,16 @@ import {
 import { Versions } from './Versions'
 import './editor.css'
 
+const ZH_PAGES = ['', '一页', '两页']
+const EN_PAGES = ['', 'one page', 'two pages']
+
 const M = defineMessages(
   {
     cantFit: '已经无法再压缩了，试试删减内容',
-    fitted: (steps: string[]) => `已压缩到一页：调整了${steps.join('、')}`,
-    fitPartial: (steps: string[]) =>
-      `已尽量压缩（${steps.join('、')}），仍超出一页`,
+    fitted: (steps: string[], n: number) =>
+      `已压缩到${ZH_PAGES[n]}：调整了${steps.join('、')}`,
+    fitPartial: (steps: string[], n: number) =>
+      `已尽量压缩（${steps.join('、')}），仍超出${ZH_PAGES[n]}`,
     undoAction: '撤销',
     copied: '纯文本已复制，可直接粘贴到网申表单',
     savedLocal: '已保存到本地',
@@ -123,9 +131,12 @@ const M = defineMessages(
     design: '设计',
     pageFill: (page: number, pct: number) => `第 ${page} 页已用 ${pct}%`,
     overflow: (pages: number, lines: number) => `${pages} 页 · 多 ${lines} 行`,
-    onePage: (pct: number) => `1 页 · ${pct}%`,
-    fit: '压缩到一页',
+    inTarget: (pages: number, pct: number) => `${pages} 页 · ${pct}%`,
+    fit: (n: number) => `压缩到${ZH_PAGES[n]}`,
     notes: '建议',
+    rules: '批注规则',
+    hideNotes: `收起建议 (${hotkey('/')})`,
+    showNotes: `展开建议 (${hotkey('/')})`,
     notesN: (n: number) => `建议 ${n}`,
     mode: '写作或设计',
     write: '写作',
@@ -134,10 +145,10 @@ const M = defineMessages(
   },
   {
     cantFit: 'Can’t compress any further — try trimming some content',
-    fitted: (steps: string[]) =>
-      `Fits on one page — adjusted ${new Intl.ListFormat('en').format(steps)}`,
-    fitPartial: (steps: string[]) =>
-      `Compressed as far as possible (${steps.join(', ')}), still over one page`,
+    fitted: (steps: string[], n: number) =>
+      `Fits on ${EN_PAGES[n]} — adjusted ${new Intl.ListFormat('en').format(steps)}`,
+    fitPartial: (steps: string[], n: number) =>
+      `Compressed as far as possible (${steps.join(', ')}), still over ${EN_PAGES[n]}`,
     undoAction: 'Undo',
     copied: 'Plain text copied — ready to paste into application forms',
     savedLocal: 'Saved locally',
@@ -179,9 +190,13 @@ const M = defineMessages(
     pageFill: (page: number, pct: number) => `Page ${page} is ${pct}% full`,
     overflow: (pages: number, lines: number) =>
       `${pages} pages · ${lines} ${lines === 1 ? 'line' : 'lines'} over`,
-    onePage: (pct: number) => `1 page · ${pct}%`,
-    fit: 'Fit to one page',
+    inTarget: (pages: number, pct: number) =>
+      `${pages} ${pages === 1 ? 'page' : 'pages'} · ${pct}%`,
+    fit: (n: number) => `Fit to ${EN_PAGES[n]}`,
     notes: 'Tips',
+    rules: 'Tip rules',
+    hideNotes: `Hide tips (${hotkey('/')})`,
+    showNotes: `Show tips (${hotkey('/')})`,
     notesN: (n: number) => `Tips ${n}`,
     mode: 'Write or design',
     write: 'Write',
@@ -200,21 +215,23 @@ type PanelId =
   | 'export'
   | 'versions'
   | 'match'
+  | 'rules'
 
 const OUTLINE_KEY = 'iresume-outline'
-/** 大纲默认在大屏展开、笔记本尺寸收起；用户的选择会被记住 */
-function readOutlinePref() {
+const NOTES_KEY = 'iresume-notes'
+/** 左边大纲、右边批注栏的展开状态；用户的选择会被记住 */
+function readPane(key: string, fallback: boolean) {
   try {
-    const saved = localStorage.getItem(OUTLINE_KEY)
+    const saved = localStorage.getItem(key)
     if (saved === '1' || saved === '0') return saved === '1'
   } catch {
     /* 忽略 */
   }
-  return window.innerWidth >= 1440
+  return fallback
 }
-function writeOutlinePref(open: boolean) {
+function writePane(key: string, open: boolean) {
   try {
-    localStorage.setItem(OUTLINE_KEY, open ? '1' : '0')
+    localStorage.setItem(key, open ? '1' : '0')
   } catch {
     /* 忽略 */
   }
@@ -260,7 +277,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const [measure, setMeasure] = useState<Measure | null>(null)
   const [deskW, setDeskW] = useState(1000)
   const [printing, setPrinting] = useState(false)
-  const [outlineOpen, setOutlineOpen] = useState(readOutlinePref)
+  // 大纲默认在大屏展开、笔记本尺寸收起
+  const [outlineOpen, setOutlineOpen] = useState(() =>
+    readPane(OUTLINE_KEY, window.innerWidth >= 1440)
+  )
+  const [notesOpen, setNotesOpen] = useState(() => readPane(NOTES_KEY, true))
   const [showTips, setShowTips] = useState(() => !tipsDone())
   const [keysOpen, setKeysOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -284,7 +305,8 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const deskRef = useRef<HTMLDivElement>(null)
   const anchors = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({})
 
-  const notes = useMemo(() => lint(doc), [doc])
+  const lintSettings = useLintSettings()
+  const notes = useMemo(() => lint(doc, lintSettings), [doc, lintSettings])
 
   // —— 修订标记 ——
   const sessionBase = useRef(doc)
@@ -334,11 +356,17 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     setPanel('match')
   }, [])
   // 宽屏常驻批注列：列宽固定，出现 / 消失批注时纸面不会忽大忽小
-  const showMarginNotes = wide && !mobile && !preview && !design
+  const rail = wide && !mobile && !preview && !design
+  const showMarginNotes = rail && notesOpen
   const outline = wide && !preview && !design && outlineOpen
   const toggleOutline = () =>
     setOutlineOpen((v) => {
-      writeOutlinePref(!v)
+      writePane(OUTLINE_KEY, !v)
+      return !v
+    })
+  const toggleNotes = () =>
+    setNotesOpen((v) => {
+      writePane(NOTES_KEY, !v)
       return !v
     })
 
@@ -378,7 +406,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     // 切换写作 / 设计会换掉纸面元素，要重新挂上观察
   }, [shown, mobile, preview, design])
 
-  const fitOnePage = () => {
+  const target = lintSettings.pages
+  const fitLimit = target - 1 + FIT_TARGET
+  const fitPages = () => {
     const paper = paperRef.current?.querySelector<HTMLElement>('.r-paper')
     if (!paper) return
     const before = getState().docs[doc.id].theme
@@ -386,7 +416,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     for (let guard = 0; guard < 80; guard++) {
       const theme = getState().docs[doc.id].theme
       const m = measurePaper(paper, theme)
-      if (m.fill <= FIT_TARGET) break
+      if (m.fill <= fitLimit) break
       const draft = structuredClone(theme)
       const step = FIT_STEPS.find((s) => s.apply(draft))
       if (!step) break
@@ -394,11 +424,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       flushSync(() => a.theme((t) => Object.assign(t, draft), 'fit'))
     }
     const after = getState().docs[doc.id].theme
-    const ok = measurePaper(paper, after).fill <= FIT_TARGET
+    const ok = measurePaper(paper, after).fill <= fitLimit
     const labels = changed.map((s) => s.label[lang])
     if (changed.length === 0) toast(t.cantFit)
     else
-      toast(ok ? t.fitted(labels) : t.fitPartial(labels), {
+      toast(ok ? t.fitted(labels, target) : t.fitPartial(labels, target), {
         label: t.undoAction,
         run: () =>
           a.update((d) => {
@@ -466,6 +496,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       } else if (mod && e.key === '\\' && wide && !preview) {
         e.preventDefault()
         toggleOutline()
+      } else if (mod && e.key === '/' && rail) {
+        e.preventDefault()
+        toggleNotes()
       } else if (mod && e.key.toLowerCase() === 'e' && !mobile && !preview) {
         e.preventDefault()
         switchMode(design ? 'write' : 'design')
@@ -512,7 +545,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     </button>
   )
   const panelBody: Record<
-    Exclude<PanelId, 'export' | 'versions' | 'match'>,
+    Exclude<PanelId, 'export' | 'versions' | 'match' | 'rules'>,
     ReactNode
   > = {
     theme: <ThemeGallery doc={doc} a={a} />,
@@ -523,6 +556,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     notes: (
       <NotesList
         notes={notes}
+        onRules={() => setPanel('rules')}
         onDismiss={a.dismiss}
         onOpen={(t) => {
           setPanel(null)
@@ -541,6 +575,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     export: t.export,
     versions: t.versions,
     match: t.match,
+    rules: t.rules,
   }
 
   const activeSection =
@@ -789,6 +824,32 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             ref={stageRef}
             style={{ paddingRight: notesW }}
           >
+            {showMarginNotes && (
+              <div className='e-notes-head' style={{ marginRight: -notesW }}>
+                <div className='e-notes-bar'>
+                  <span>
+                    <Lightbulb size={14} />{' '}
+                    {notes.length ? t.notesN(notes.length) : t.notes}
+                  </span>
+                  <button
+                    ref={(el) => {
+                      anchors.current.rules = el
+                    }}
+                    type='button'
+                    className='u-icon-btn'
+                    aria-label={t.rules}
+                    title={t.rules}
+                    aria-expanded={panel === 'rules'}
+                    onClick={() => toggle('rules')}
+                  >
+                    <SlidersHorizontal size={15} />
+                  </button>
+                  <IconButton label={t.hideNotes} onClick={toggleNotes}>
+                    <PanelRightClose size={15} />
+                  </IconButton>
+                </div>
+              </div>
+            )}
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: 键盘用 Esc 或快捷键回到写作 */}
             <div
               className={`e-paper ${preview && measure && !mobile ? 'is-paged' : ''} ${design ? 'is-design' : ''}`}
@@ -858,6 +919,18 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             </div>
           )}
         </div>
+        {rail && !notesOpen && (
+          <button
+            type='button'
+            className='e-notes-tab'
+            aria-label={t.showNotes}
+            title={t.showNotes}
+            onClick={toggleNotes}
+          >
+            <Lightbulb size={15} />
+            {notes.length > 0 && <span>{notes.length}</span>}
+          </button>
+        )}
         {design && (
           <DesignPanel
             doc={doc}
@@ -905,28 +978,30 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
           {!mobile && measure && (
             <>
               <span
-                className={`e-fit ${measure.pages > 1 ? 'is-over' : ''}`}
+                className={`e-fit ${measure.pages > target ? 'is-over' : ''}`}
                 title={t.pageFill(
                   measure.pages,
                   Math.round((measure.fill - measure.pages + 1) * 100)
                 )}
               >
-                {measure.pages > 1
+                {measure.pages > target
                   ? t.overflow(measure.pages, measure.overflowLines)
-                  : t.onePage(Math.min(100, Math.round(measure.fill * 100)))}
+                  : t.inTarget(
+                      measure.pages,
+                      Math.min(
+                        100,
+                        Math.round((measure.fill - measure.pages + 1) * 100)
+                      )
+                    )}
               </span>
-              {measure.pages > 1 && (
-                <button
-                  type='button'
-                  className='e-dock-fit'
-                  onClick={fitOnePage}
-                >
-                  {t.fit}
+              {measure.pages > target && (
+                <button type='button' className='e-dock-fit' onClick={fitPages}>
+                  {t.fit(target)}
                 </button>
               )}
             </>
           )}
-          {!showMarginNotes && !preview && !design && (
+          {!rail && !preview && !design && (
             <>
               <span className='e-dock-sep' />
               {dockBtn(
@@ -955,6 +1030,16 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
           </Popover>
         )
       )}
+      <Popover
+        anchor={anchors.current.rules ?? anchors.current.notes ?? null}
+        open={panel === 'rules'}
+        onClose={() => setPanel(null)}
+        placement={showMarginNotes ? 'bottom' : 'top'}
+        align={showMarginNotes ? 'end' : 'center'}
+        title={t.rules}
+      >
+        <LintRules locale={doc.locale} />
+      </Popover>
       {!preview && !mobile && !design && (
         <div className='e-help'>
           {showTips && <Tips onDone={() => setShowTips(false)} />}

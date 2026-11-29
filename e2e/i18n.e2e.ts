@@ -74,7 +74,7 @@ test('英文界面：首页、示例简历与新建简历', async ({ page }) => 
   }
   await audit(page, 'Design (en)')
   await page.keyboard.press('Escape')
-  for (const name of ['Version history', 'Job match']) {
+  for (const name of ['Tip rules', 'Version history', 'Job match']) {
     await page.getByRole('button', { name, exact: true }).first().click()
     expect(
       (await chromeText(page)).filter((t) => CJK.test(t)),

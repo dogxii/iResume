@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { defineMessages, useT } from '../i18n'
 import type { Suggestion } from '../lint'
@@ -9,12 +9,14 @@ const M = defineMessages(
     dismiss: '忽略',
     empty: '没有建议了，写得不错。',
     idle: '写作建议会出现在这里',
+    rules: '批注规则',
   },
   {
     dismissThis: 'Dismiss this suggestion',
     dismiss: 'Dismiss',
     empty: 'No suggestions left. Nicely done.',
     idle: 'Writing tips will appear here',
+    rules: 'Tip rules',
   }
 )
 
@@ -32,6 +34,8 @@ interface Props {
 }
 
 const GAP = 8
+/** 列顶部留给批注栏的标题条 */
+const HEAD = 44
 
 export function focusTarget(paper: HTMLElement | null, target: string) {
   const el = paper?.querySelector<HTMLElement>(
@@ -64,7 +68,7 @@ export function MarginNotes({
     const compute = () => {
       const base = stage.getBoundingClientRect().top
       const next: Record<string, number> = {}
-      let bottom = -Infinity
+      let bottom = HEAD - GAP
       const nodes = [...(ref.current?.children ?? [])] as HTMLElement[]
       const desired = notes
         .map((n, i) => {
@@ -143,9 +147,21 @@ export function NotesList({
   notes,
   onDismiss,
   onOpen,
-}: Pick<Props, 'notes' | 'onDismiss' | 'onOpen'>) {
+  onRules,
+}: Pick<Props, 'notes' | 'onDismiss' | 'onOpen'> & { onRules(): void }) {
   const t = useT(M)
-  if (notes.length === 0) return <div className='e-notes-empty'>{t.empty}</div>
+  const rules = (
+    <button type='button' className='e-notes-rules' onClick={onRules}>
+      <SlidersHorizontal size={13} /> {t.rules}
+    </button>
+  )
+  if (notes.length === 0)
+    return (
+      <div className='e-notes-empty'>
+        {t.empty}
+        {rules}
+      </div>
+    )
   return (
     <div className='e-notes-list'>
       {notes.map((n) => (
@@ -168,6 +184,7 @@ export function NotesList({
           </button>
         </div>
       ))}
+      {rules}
     </div>
   )
 }
