@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Braces,
   ClipboardCopy,
-  Columns3,
   Download,
   Eye,
   FileDiff,
@@ -17,11 +16,8 @@ import {
   PenLine,
   Printer,
   Redo2,
-  Ruler,
   SlidersHorizontal,
-  Sparkles,
   Target,
-  Type,
   Undo2,
   X,
 } from 'lucide-react'
@@ -46,9 +42,11 @@ import { computeMarks } from '../model/marks'
 import type { ResumeDoc } from '../model/types'
 import { type EditApi, EditContext } from '../render/Field'
 import { Resume } from '../render/Resume'
+import { readLocal, readLocalJSON, writeLocal } from '../store/local'
 import {
   flushNow,
   getState,
+  ifUnchanged,
   markExported,
   redo,
   undo,
@@ -60,10 +58,16 @@ import type { Theme } from '../theme/types'
 import { ContextMenu } from '../ui/ContextMenu'
 import { IconButton, MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
-import { toast } from '../ui/toast'
+import { dismissToasts, toast } from '../ui/toast'
 import { useMedia } from '../ui/useMedia'
 import { actions } from './actions'
-import { DesignPanel, type DesignTab } from './DesignPanel'
+import {
+  DESIGN_TABS,
+  DesignBody,
+  DesignPanel,
+  type DesignTab,
+  useDesignLabels,
+} from './DesignPanel'
 import { useItemDrop } from './dragItems'
 import { HelpButton, hotkey, ShortcutsDialog, Tips, tipsDone } from './Help'
 import { LintRules } from './LintRules'
@@ -75,13 +79,6 @@ import { AddSection, Outline } from './Outline'
 import { Pages } from './Pages'
 import { ItemMenu, paperTools, SectionMenu, sectionLabel } from './PaperTools'
 import { download, printResume, safeFilename } from './print'
-import {
-  ColorPanel,
-  LayoutPanel,
-  SpacePanel,
-  ThemeGallery,
-  TypePanel,
-} from './ThemePanels'
 import { Versions } from './Versions'
 import './editor.css'
 
@@ -98,12 +95,6 @@ const M = defineMessages(
     undoAction: '撤销',
     copied: '纯文本已复制，可直接粘贴到网申表单',
     savedLocal: '已保存到本地',
-    theme: '主题',
-    layout: '版式',
-    type: '字体',
-    color: '颜色',
-    space: '间距与纸张',
-    spaceShort: '间距',
     notesTitle: (n: number) => `写作建议 · ${n}`,
     export: '导出',
     versions: '历史版本',
@@ -139,6 +130,8 @@ const M = defineMessages(
     notes: '建议',
     rules: '批注规则',
     itemMenu: '条目操作',
+    statusBar: '页数与建议',
+    ctxHint: '按住 Shift 右键可用浏览器菜单（拼写检查、粘贴）',
     hideNotes: `收起建议 (${hotkey('/')})`,
     showNotes: `展开建议 (${hotkey('/')})`,
     notesN: (n: number) => `建议 ${n}`,
@@ -156,12 +149,6 @@ const M = defineMessages(
     undoAction: 'Undo',
     copied: 'Plain text copied — ready to paste into application forms',
     savedLocal: 'Saved locally',
-    theme: 'Theme',
-    layout: 'Layout',
-    type: 'Type',
-    color: 'Color',
-    space: 'Spacing & paper',
-    spaceShort: 'Spacing',
     notesTitle: (n: number) => `Writing tips · ${n}`,
     export: 'Export',
     versions: 'Version history',
@@ -200,6 +187,8 @@ const M = defineMessages(
     notes: 'Tips',
     rules: 'Tip rules',
     itemMenu: 'Entry actions',
+    statusBar: 'Page count and tips',
+    ctxHint: 'Shift + right-click for the browser menu (spelling, paste)',
     hideNotes: `Hide tips (${hotkey('/')})`,
     showNotes: `Show tips (${hotkey('/')})`,
     notesN: (n: number) => `Tips ${n}`,
@@ -226,47 +215,32 @@ const OUTLINE_KEY = 'iresume-outline'
 const NOTES_KEY = 'iresume-notes'
 /** 左边大纲、右边批注栏的展开状态；用户的选择会被记住 */
 function readPane(key: string, fallback: boolean) {
-  try {
-    const saved = localStorage.getItem(key)
-    if (saved === '1' || saved === '0') return saved === '1'
-  } catch {
-    /* 忽略 */
-  }
-  return fallback
+  const saved = readLocal(key)
+  return saved === '1' || saved === '0' ? saved === '1' : fallback
 }
-function writePane(key: string, open: boolean) {
-  try {
-    localStorage.setItem(key, open ? '1' : '0')
-  } catch {
-    /* 忽略 */
-  }
-}
+const writePane = (key: string, open: boolean) =>
+  writeLocal(key, open ? '1' : '0')
 
 const MARKS_KEY = 'iresume-marks'
 type MarksPref = { on: boolean; base: MarksBase }
 /** 修订标记默认关闭；开关与对比基准按简历记住 */
+const allMarksPrefs = () => {
+  const all = readLocalJSON(MARKS_KEY)
+  return (all && typeof all === 'object' ? all : {}) as Record<string, unknown>
+}
 function readMarksPref(docId: string): MarksPref {
-  try {
-    const all = JSON.parse(localStorage.getItem(MARKS_KEY) ?? '{}')
-    const p = all[docId]
-    if (p && typeof p.on === 'boolean' && typeof p.base === 'string') return p
-  } catch {
-    /* 忽略 */
-  }
-  return { on: false, base: 'session' }
+  const p = allMarksPrefs()[docId] as Partial<MarksPref> | undefined
+  return p && typeof p.on === 'boolean' && typeof p.base === 'string'
+    ? (p as MarksPref)
+    : { on: false, base: 'session' }
 }
 function writeMarksPref(docId: string, pref: MarksPref) {
-  try {
-    const all = JSON.parse(localStorage.getItem(MARKS_KEY) ?? '{}')
-    all[docId] = pref
-    localStorage.setItem(MARKS_KEY, JSON.stringify(all))
-  } catch {
-    /* 忽略 */
-  }
+  writeLocal(MARKS_KEY, JSON.stringify({ ...allMarksPrefs(), [docId]: pref }))
 }
 
 export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const t = useT(M)
+  const designLabels = useDesignLabels()
   const lang = useLang()
   const a = useMemo(() => actions(doc.id), [doc.id])
   const save = useApp((s) => s.save)
@@ -297,6 +271,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const design = mode === 'design' && !mobile && !preview
   const switchMode = (next: 'write' | 'design') => {
     setPanel(null)
+    setCtx(null)
     setPreviewTheme(null)
     setMode(next)
   }
@@ -412,7 +387,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   }, [shown, mobile, preview, design])
 
   const target = lintSettings.pages
-  const fitLimit = target - 1 + FIT_TARGET
+  // fill 是总内容 / 单页高度，不算分页时整块挪到下一页留下的空白；页数也要对上
+  const fits = (m: Measure) =>
+    m.pages <= target && m.fill <= target - 1 + FIT_TARGET
   const fitPages = () => {
     const paper = paperRef.current?.querySelector<HTMLElement>('.r-paper')
     if (!paper) return
@@ -420,8 +397,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     let changed: (typeof FIT_STEPS)[number][] = []
     for (let guard = 0; guard < 80; guard++) {
       const theme = getState().docs[doc.id].theme
-      const m = measurePaper(paper, theme)
-      if (m.fill <= fitLimit) break
+      if (fits(measurePaper(paper, theme))) break
       const draft = structuredClone(theme)
       const step = FIT_STEPS.find((s) => s.apply(draft))
       if (!step) break
@@ -429,29 +405,37 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       flushSync(() => a.theme((t) => Object.assign(t, draft), 'fit'))
     }
     const after = getState().docs[doc.id].theme
-    const ok = measurePaper(paper, after).fill <= fitLimit
+    const ok = fits(measurePaper(paper, after))
     const labels = changed.map((s) => s.label[lang])
     if (changed.length === 0) toast(t.cantFit)
     else
       toast(ok ? t.fitted(labels, target) : t.fitPartial(labels, target), {
         label: t.undoAction,
-        run: () =>
+        run: ifUnchanged(doc.id, () =>
           a.update((d) => {
             d.theme = before
-          }),
+          })
+        ),
       })
   }
 
   const exportPdf = () => {
     setPanel(null)
     void flushNow().then(() => markExported(doc.id))
+    // 设计模式下正悬停预览别的主题时，分页要按真正的主题重新量
+    let m = measure
+    if (previewTheme) {
+      flushSync(() => setPreviewTheme(null))
+      const paper = paperRef.current?.querySelector<HTMLElement>('.r-paper')
+      m = paper && !mobile ? measurePaper(paper, doc.theme) : null
+    }
     flushSync(() => setPrinting(true))
     printResume(
       doc.theme,
       safeFilename(doc.name),
       () => setPrinting(false),
-      measure?.pages,
-      measure?.breaks
+      m?.pages,
+      m?.breaks
     )
   }
   const exportJson = () => {
@@ -482,16 +466,25 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     }
   }
 
+  const undoDoc = () => {
+    dismissToasts()
+    undo(doc.id)
+  }
+  const redoDoc = () => {
+    dismissToasts()
+    redo(doc.id)
+  }
+
   // —— 快捷键 ——
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        ;(e.shiftKey ? redo : undo)(doc.id)
+        ;(e.shiftKey ? redoDoc : undoDoc)()
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault()
-        redo(doc.id)
+        redoDoc()
       } else if (mod && e.key.toLowerCase() === 'p') {
         e.preventDefault()
         exportPdf()
@@ -501,15 +494,24 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       } else if (mod && e.key === '\\' && wide && !preview) {
         e.preventDefault()
         toggleOutline()
-      } else if (mod && e.key === '/' && rail) {
+      } else if (mod && e.key === '/' && !mobile && !preview && !design) {
+        // 宽屏收放右侧批注栏；中等宽度没有批注栏，就打开建议列表
         e.preventDefault()
-        toggleNotes()
+        if (rail) toggleNotes()
+        else toggle('notes')
       } else if (mod && e.key.toLowerCase() === 'e' && !mobile && !preview) {
         e.preventDefault()
         switchMode(design ? 'write' : 'design')
       } else if (e.key === 'Escape' && preview) {
         setPreview(false)
-      } else if (e.key === 'Escape' && design && !panel) {
+      } else if (
+        e.key === 'Escape' &&
+        design &&
+        !panel &&
+        !keysOpen &&
+        !e.defaultPrevented &&
+        !isTyping(e.target)
+      ) {
         switchMode('write')
       } else if (
         ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') &&
@@ -549,6 +551,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const toggle = (id: PanelId) => setPanel((p) => (p === id ? null : id))
   const dockBtn = (id: PanelId, icon: ReactNode, label: string) => (
     <button
+      key={id}
       ref={(el) => {
         anchors.current[id] = el
       }}
@@ -561,39 +564,6 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       <span>{label}</span>
     </button>
   )
-  const panelBody: Record<
-    Exclude<PanelId, 'export' | 'versions' | 'match' | 'rules'>,
-    ReactNode
-  > = {
-    theme: <ThemeGallery doc={doc} a={a} />,
-    layout: <LayoutPanel doc={doc} a={a} />,
-    type: <TypePanel doc={doc} a={a} />,
-    color: <ColorPanel doc={doc} a={a} />,
-    space: <SpacePanel doc={doc} a={a} />,
-    notes: (
-      <NotesList
-        notes={notes}
-        onRules={() => setPanel('rules')}
-        onDismiss={a.dismiss}
-        onOpen={(t) => {
-          setPanel(null)
-          focusTarget(paperRef.current, t)
-        }}
-      />
-    ),
-  }
-  const panelTitle: Record<PanelId, string> = {
-    theme: t.theme,
-    layout: t.layout,
-    type: t.type,
-    color: t.color,
-    space: t.space,
-    notes: t.notesTitle(notes.length),
-    export: t.export,
-    versions: t.versions,
-    match: t.match,
-    rules: t.rules,
-  }
 
   // —— 右键菜单：条目、区块；选中了文字或按住 Shift 时保留浏览器菜单 ——
   const [ctx, setCtx] = useState<{
@@ -630,6 +600,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   }
   const ctxSection = ctx && doc.sections.find((s) => s.id === ctx.sectionId)
   const ctxItem = ctx && ctxSection?.items.find((i) => i.id === ctx.itemId)
+  // 菜单开着时条目或区块没了（例如按了撤销）：关掉，别悄悄变成另一份菜单
+  const ctxGone = !!ctx && (!ctxSection || (!!ctx.itemId && !ctxItem))
+  useEffect(() => {
+    if (ctxGone) setCtx(null)
+  }, [ctxGone])
 
   const activeSection =
     active?.itemId === 'profile' ? 'profile' : active?.sectionId
@@ -693,18 +668,14 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             </fieldset>
           )}
           <div className='e-top-right'>
-            <IconButton
-              label={t.undo}
-              disabled={!hist?.undo}
-              onClick={() => undo(doc.id)}
-            >
+            <IconButton label={t.undo} disabled={!hist?.undo} onClick={undoDoc}>
               <Undo2 size={17} />
             </IconButton>
             {!mobile && (
               <IconButton
                 label={t.redo}
                 disabled={!hist?.redo}
-                onClick={() => redo(doc.id)}
+                onClick={redoDoc}
               >
                 <Redo2 size={17} />
               </IconButton>
@@ -1018,17 +989,12 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
         <div
           className={`e-dock ${mobile ? '' : 'is-status'}`}
           role='toolbar'
-          aria-label={t.design}
+          aria-label={mobile ? t.design : t.statusBar}
         >
-          {mobile && (
-            <>
-              {dockBtn('theme', <Sparkles size={16} />, t.theme)}
-              {dockBtn('layout', <Columns3 size={16} />, t.layout)}
-              {dockBtn('type', <Type size={16} />, t.type)}
-              {dockBtn('color', <Palette size={16} />, t.color)}
-              {dockBtn('space', <Ruler size={16} />, t.spaceShort)}
-            </>
-          )}
+          {mobile &&
+            DESIGN_TABS.map(({ id, Icon }) =>
+              dockBtn(id, <Icon size={16} />, designLabels[id])
+            )}
           {!mobile && measure && (
             <>
               <span
@@ -1055,7 +1021,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               )}
             </>
           )}
-          {!rail && !preview && !design && (
+          {!rail && !design && (
             <>
               <span className='e-dock-sep' />
               {dockBtn(
@@ -1067,27 +1033,45 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
           )}
         </div>
       )}
-      {(['theme', 'layout', 'type', 'color', 'space', 'notes'] as const).map(
-        (id) => (
-          <Popover
-            key={id}
-            anchor={anchors.current[id] ?? null}
-            open={panel === id}
-            onClose={() => setPanel(null)}
-            placement='top'
-            align='center'
-            title={panelTitle[id]}
-            className={id === 'theme' ? 'is-wide' : ''}
-          >
-            {!mobile && <div className='u-pop-title'>{panelTitle[id]}</div>}
-            {panelBody[id]}
-          </Popover>
-        )
-      )}
-      {ctx && ctxSection && (
+      {/* 手机上的设计面板：从底部 Dock 打开（桌面上在设计模式的侧栏里） */}
+      {DESIGN_TABS.map(({ id }) => (
+        <Popover
+          key={id}
+          anchor={anchors.current[id] ?? null}
+          open={panel === id}
+          onClose={() => setPanel(null)}
+          title={designLabels[id]}
+        >
+          <DesignBody tab={id} doc={doc} a={a} />
+        </Popover>
+      ))}
+      {/* 中等宽度没有批注栏：建议从底部状态条打开 */}
+      <Popover
+        anchor={anchors.current.notes ?? null}
+        open={panel === 'notes'}
+        onClose={() => setPanel(null)}
+        placement='top'
+        align='center'
+        title={t.notesTitle(notes.length)}
+      >
+        {!mobile && (
+          <div className='u-pop-title'>{t.notesTitle(notes.length)}</div>
+        )}
+        <NotesList
+          notes={notes}
+          onRules={() => setPanel('rules')}
+          onDismiss={a.dismiss}
+          onOpen={(target) => {
+            setPanel(null)
+            focusTarget(paperRef.current, target)
+          }}
+        />
+      </Popover>
+      {ctx && ctxSection && !ctxGone && (
         <ContextMenu
           at={ctx}
           label={ctxItem ? t.itemMenu : sectionLabel(ctxSection, lang)}
+          hint={t.ctxHint}
           onClose={closeCtx}
         >
           {ctxItem ? (

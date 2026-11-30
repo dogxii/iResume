@@ -3,7 +3,7 @@ import { getLang, setLang } from '../i18n'
 import { createDoc, newItem, newSection } from '../model/defaults'
 import type { ResumeDoc } from '../model/types'
 import { lint } from './index'
-import { RECOMMENDED } from './settings'
+import { parseLintSettings, RECOMMENDED } from './settings'
 
 function docWith(bullets: string[], patch = {}): ResumeDoc {
   const doc = createDoc({ sample: true })
@@ -120,5 +120,27 @@ describe('lint', () => {
     const doc = docWith(['参与开发'])
     doc.sections[0].hidden = true
     expect(rules(doc)).not.toContain('weak-verb')
+  })
+})
+
+describe('lint settings', () => {
+  it('reads back damaged or old settings safely', () => {
+    expect(parseLintSettings(null)).toEqual(RECOMMENDED)
+    expect(parseLintSettings({ off: null, long: 'x', pages: 3 })).toEqual(
+      RECOMMENDED
+    )
+    expect(
+      parseLintSettings({
+        off: ['photo', 'gone', 'quantify'],
+        long: { zh: 50 },
+        maxBullets: -1,
+        pages: 2,
+      })
+    ).toEqual({
+      ...RECOMMENDED,
+      off: ['quantify', 'photo'],
+      long: { zh: 50, en: 120 },
+      pages: 2,
+    })
   })
 })

@@ -81,6 +81,13 @@ test('设计模式：面板在纸面旁边、悬停先看效果、Esc 或点纸�
   await page.mouse.move(5, 450)
   await expect(paper).toHaveAttribute('data-layout', layout ?? '')
 
+  // 设计模式下开着快捷键面板：Esc 只关面板，不退出设计
+  await page.keyboard.press('?')
+  await expect(page.getByRole('dialog', { name: '键盘快捷键' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: '键盘快捷键' })).toBeHidden()
+  await expect(panel).toBeVisible()
+
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
   await expect(paper).toHaveAttribute('data-editable')
@@ -101,6 +108,7 @@ test('右键菜单：条目与区块；选中文字时保留浏览器菜单；Sh
   await page.locator('.h-card-name').first().click()
   const exp = page.locator('.e-paper .r-section[data-kind=experience]')
   const entries = exp.locator('.r-entry')
+  await expect(entries.first()).toBeVisible()
   const n = await entries.count()
   const menu = page.locator('.u-ctx')
 
@@ -127,6 +135,17 @@ test('右键菜单：条目与区块；选中文字时保留浏览器菜单；Sh
   const after = await kinds()
   const i = before.indexOf('projects')
   expect(after[i - 1]).toBe('projects')
+
+  // 删除区块后自己按了撤销：提示条随之消失，不会再多撤一步
+  await page
+    .locator('.e-paper .r-section[data-kind=projects] .r-heading')
+    .click({ button: 'right' })
+  await menu.getByRole('menuitem', { name: '删除区块' }).click()
+  const toastBar = page.locator('.u-toast', { hasText: '已删除' })
+  await expect(toastBar).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(toastBar).toHaveCount(0)
+  expect(await kinds()).toEqual(after)
 
   // 选中了文字：不拦截，方便复制
   const title = entries.first().locator('.r-title')

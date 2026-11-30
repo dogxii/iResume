@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Locale } from '../model/types'
+import { readLocal, writeLocal } from '../store/local'
 
 /**
  * 界面语言（中文 / 英文）。与简历本身的语言（ResumeDoc.locale）相互独立：
@@ -15,12 +16,8 @@ export type Lang = Locale
 const KEY = 'iresume-lang'
 
 function detect(): Lang {
-  try {
-    const saved = localStorage.getItem(KEY)
-    if (saved === 'zh' || saved === 'en') return saved
-  } catch {
-    /* 隐私模式下 localStorage 不可用 */
-  }
+  const saved = readLocal(KEY)
+  if (saved === 'zh' || saved === 'en') return saved
   const prefs =
     typeof navigator === 'undefined'
       ? []
@@ -49,11 +46,7 @@ export const getLang = () => lang
 export function setLang(next: Lang) {
   if (next === lang) return
   lang = next
-  try {
-    localStorage.setItem(KEY, next)
-  } catch {
-    /* 忽略 */
-  }
+  writeLocal(KEY, next)
   applyToDocument()
   for (const l of listeners) l()
 }

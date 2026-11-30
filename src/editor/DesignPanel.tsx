@@ -1,5 +1,11 @@
-import { Columns3, Palette, Ruler, Sparkles, Type } from 'lucide-react'
-import type { ReactNode } from 'react'
+import {
+  Columns3,
+  type LucideIcon,
+  Palette,
+  Ruler,
+  Sparkles,
+  Type,
+} from 'lucide-react'
 import { defineMessages, useT } from '../i18n'
 import type { ResumeDoc } from '../model/types'
 import type { Theme } from '../theme/types'
@@ -22,7 +28,8 @@ const M = defineMessages(
     type: '字体',
     color: '颜色',
     space: '间距',
-    hint: '鼠标停在主题上可以先看效果；点纸面回到写作',
+    hint: '点纸面或按 Esc 回到写作',
+    hintTheme: '停在主题上先看效果，点击才换上；Esc 回到写作',
   },
   {
     label: 'Design',
@@ -31,16 +38,41 @@ const M = defineMessages(
     type: 'Type',
     color: 'Color',
     space: 'Spacing',
-    hint: 'Hover a theme to preview it; click the page to go back to writing',
+    hint: 'Click the page or press Esc to go back to writing',
+    hintTheme: 'Hover to preview, click to apply; Esc to go back',
   }
 )
 
-const ICONS: Record<DesignTab, ReactNode> = {
-  theme: <Sparkles size={15} />,
-  layout: <Columns3 size={15} />,
-  type: <Type size={15} />,
-  color: <Palette size={15} />,
-  space: <Ruler size={15} />,
+/** 设计的几组：桌面上是设计栏的标签页，手机上是底部 Dock 的按钮 */
+export const DESIGN_TABS: { id: DesignTab; Icon: LucideIcon }[] = [
+  { id: 'theme', Icon: Sparkles },
+  { id: 'layout', Icon: Columns3 },
+  { id: 'type', Icon: Type },
+  { id: 'color', Icon: Palette },
+  { id: 'space', Icon: Ruler },
+]
+export const useDesignLabels = () => useT(M)
+
+export function DesignBody({
+  tab,
+  doc,
+  a,
+  onPreview,
+}: {
+  tab: DesignTab
+  doc: ResumeDoc
+  a: Actions
+  onPreview?(theme: Theme | null): void
+}) {
+  if (tab === 'theme')
+    return <ThemeGallery doc={doc} a={a} onPreview={onPreview} />
+  const Panel = {
+    layout: LayoutPanel,
+    type: TypePanel,
+    color: ColorPanel,
+    space: SpacePanel,
+  }[tab]
+  return <Panel doc={doc} a={a} />
 }
 
 /**
@@ -61,17 +93,10 @@ export function DesignPanel({
   onPreview(theme: Theme | null): void
 }) {
   const t = useT(M)
-  const body: Record<DesignTab, ReactNode> = {
-    theme: <ThemeGallery doc={doc} a={a} onPreview={onPreview} />,
-    layout: <LayoutPanel doc={doc} a={a} />,
-    type: <TypePanel doc={doc} a={a} />,
-    color: <ColorPanel doc={doc} a={a} />,
-    space: <SpacePanel doc={doc} a={a} />,
-  }
   return (
     <aside className='e-design' aria-label={t.label}>
       <div className='e-design-tabs' role='tablist' aria-label={t.label}>
-        {(Object.keys(ICONS) as DesignTab[]).map((id) => (
+        {DESIGN_TABS.map(({ id, Icon }) => (
           <button
             key={id}
             type='button'
@@ -82,7 +107,7 @@ export function DesignPanel({
             className={tab === id ? 'is-on' : ''}
             onClick={() => onTab(id)}
           >
-            {ICONS[id]}
+            <Icon size={15} />
             <span>{t[id]}</span>
           </button>
         ))}
@@ -93,9 +118,9 @@ export function DesignPanel({
         role='tabpanel'
         aria-labelledby={`e-design-tab-${tab}`}
       >
-        {body[tab]}
+        <DesignBody tab={tab} doc={doc} a={a} onPreview={onPreview} />
       </div>
-      <p className='e-design-hint'>{t.hint}</p>
+      <p className='e-design-hint'>{tab === 'theme' ? t.hintTheme : t.hint}</p>
     </aside>
   )
 }

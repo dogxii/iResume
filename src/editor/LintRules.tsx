@@ -5,13 +5,12 @@ import {
   type LintSettings,
   RECOMMENDED,
   RULES,
+  type Rule,
   setLintSettings,
   useLintSettings,
 } from '../lint/settings'
 import type { Locale } from '../model/types'
 import { Button, Segmented, Slider, Toggle } from '../ui/controls'
-
-type Rule = (typeof RULES)[number]
 
 const M = defineMessages(
   {
@@ -116,12 +115,9 @@ export function LintRules({ locale }: { locale: Locale }) {
             checked={!s.off.includes(rule)}
             onChange={(on) =>
               set({
-                off: on
-                  ? s.off.filter((r) => r !== rule)
-                  : [...s.off, rule].sort(
-                      (x, y) =>
-                        RULES.indexOf(x as Rule) - RULES.indexOf(y as Rule)
-                    ),
+                off: RULES.filter((r) =>
+                  r === rule ? !on : s.off.includes(r)
+                ),
               })
             }
           />

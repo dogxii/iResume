@@ -1,6 +1,7 @@
 import { Keyboard, Lightbulb, X } from 'lucide-react'
 import { useState } from 'react'
 import { defineMessages, type Lang, useLang, useT } from '../i18n'
+import { readLocal, writeLocal } from '../store/local'
 import { Button, IconButton } from '../ui/controls'
 import { Dialog } from '../ui/Dialog'
 
@@ -143,19 +144,9 @@ const CONTENT: Record<
 const keys = (s: string) => s.replace('{mod}', MOD).replace('{shift}', SHIFT)
 
 const TIPS_KEY = 'iresume-tips'
-export const tipsDone = () => {
-  try {
-    return localStorage.getItem(TIPS_KEY) === 'done'
-  } catch {
-    return true
-  }
-}
-const setTipsDone = (done: boolean) => {
-  try {
-    if (done) localStorage.setItem(TIPS_KEY, 'done')
-    else localStorage.removeItem(TIPS_KEY)
-  } catch {}
-}
+export const tipsDone = () => readLocal(TIPS_KEY) === 'done'
+const setTipsDone = (done: boolean) =>
+  writeLocal(TIPS_KEY, done ? 'done' : null)
 
 /** 第一次打开编辑器时的三条轻提示：不遮挡纸面，可以随时关掉，只出现一次 */
 export function Tips({ onDone }: { onDone(): void }) {

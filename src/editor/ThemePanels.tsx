@@ -242,20 +242,17 @@ export function ThemeGallery({
   onPreview?(theme: Theme | null): void
 }) {
   const t = useT(M)
-  /** 预览与应用：悬停、聚焦时预览；点击后应用并结束预览 */
-  const pick = (theme: Theme) => {
-    const next = adopt(theme, doc.theme)
-    return {
-      onMouseEnter: () => onPreview?.(next),
-      onMouseLeave: () => onPreview?.(null),
-      onFocus: () => onPreview?.(next),
-      onBlur: () => onPreview?.(null),
-      onClick: () => {
-        onPreview?.(null)
-        a.setTheme(next)
-      },
-    }
-  }
+  /** 预览与应用（next 已套用当前纸张与日期）：悬停、聚焦时预览；点击后应用并结束预览 */
+  const pick = (next: Theme) => ({
+    onMouseEnter: () => onPreview?.(next),
+    onMouseLeave: () => onPreview?.(null),
+    onFocus: () => onPreview?.(next),
+    onBlur: () => onPreview?.(null),
+    onClick: () => {
+      onPreview?.(null)
+      a.setTheme(next)
+    },
+  })
   const lang = useLang()
   const saved = useApp((s) => s.themes)
   const file = useRef<HTMLInputElement>(null)
@@ -267,16 +264,17 @@ export function ThemeGallery({
       <div className='e-gallery'>
         {PRESETS.map((meta) => {
           const { theme, ats } = meta
+          const next = adopt(theme, doc.theme)
           const on = current === theme.preset && pristine
           return (
             <button
               key={theme.preset}
               type='button'
               className={`e-gallery-item ${on ? 'is-on' : ''}`}
-              {...pick(theme)}
+              {...pick(next)}
               title={presetBlurb(meta, lang)}
             >
-              <Thumb doc={doc} theme={adopt(theme, doc.theme)} />
+              <Thumb doc={doc} theme={next} />
               <span className='e-gallery-name'>
                 {themeName(theme, lang)}
                 {ats && <em title={t.ats}>ATS</em>}
@@ -284,25 +282,28 @@ export function ThemeGallery({
             </button>
           )
         })}
-        {saved.map((theme, index) => (
-          <div
-            key={`${theme.name}-${index}`}
-            className='e-gallery-item is-saved'
-          >
-            <button type='button' {...pick(theme)}>
-              <Thumb doc={doc} theme={adopt(theme, doc.theme)} />
-              <span className='e-gallery-name'>{themeName(theme, lang)}</span>
-            </button>
-            <button
-              type='button'
-              className='e-gallery-del'
-              title={t.deleteTheme}
-              onClick={() => saveThemes(saved.filter((_, i) => i !== index))}
+        {saved.map((theme, index) => {
+          const next = adopt(theme, doc.theme)
+          return (
+            <div
+              key={`${theme.name}-${index}`}
+              className='e-gallery-item is-saved'
             >
-              <Trash2 size={12} />
-            </button>
-          </div>
-        ))}
+              <button type='button' {...pick(next)}>
+                <Thumb doc={doc} theme={next} />
+                <span className='e-gallery-name'>{themeName(theme, lang)}</span>
+              </button>
+              <button
+                type='button'
+                className='e-gallery-del'
+                title={t.deleteTheme}
+                onClick={() => saveThemes(saved.filter((_, i) => i !== index))}
+              >
+                <Trash2 size={12} />
+              </button>
+            </div>
+          )
+        })}
       </div>
       <div className='e-panel-foot'>
         <span className='e-muted'>

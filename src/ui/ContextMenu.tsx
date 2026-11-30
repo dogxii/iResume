@@ -10,25 +10,29 @@ import { createPortal } from 'react-dom'
 
 /**
  * 在指定位置打开的菜单（右键、Shift+F10、菜单键）。
- * 打开时聚焦第一项；方向键 / Home / End 移动，Esc 关闭并把焦点还回去。
+ * 打开时聚焦第一项；方向键 / Home / End 移动。选了一项或按 Esc 关闭后，
+ * 焦点回到打开前的位置（除非那一项已经把焦点移到别处）；点外面关闭则不抢焦点。
  */
 export function ContextMenu({
   at,
   label,
+  hint,
   onClose,
   children,
 }: {
   at: { x: number; y: number }
   label: string
+  hint?: string
   onClose(): void
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const opener = useRef(document.activeElement as HTMLElement | null)
+  const restore = useRef(false)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const items = () => [
     ...(ref.current?.querySelectorAll<HTMLElement>(
-      '[role=menuitem]:not(:disabled)'
+      '[role^=menuitem]:not(:disabled)'
     ) ?? []),
   ]
 
@@ -41,6 +45,18 @@ export function ContextMenu({
     })
     items()[0]?.focus({ preventScroll: true })
   }, [at])
+
+  useEffect(
+    () => () => {
+      if (!restore.current) return
+      requestAnimationFrame(() => {
+        const now = document.activeElement
+        if ((!now || now === document.body) && opener.current?.isConnected)
+          opener.current.focus({ preventScroll: true })
+      })
+    },
+    []
+  )
 
   useEffect(() => {
     const away = (e: Event) => {
@@ -73,7 +89,7 @@ export function ContextMenu({
     else if (e.key === 'Escape' || e.key === 'Tab') {
       e.preventDefault()
       e.stopPropagation()
-      opener.current?.focus({ preventScroll: true })
+      restore.current = true
       onClose()
     }
   }
@@ -85,9 +101,13 @@ export function ContextMenu({
       className='u-pop u-ctx'
       style={pos ?? { left: -9999, top: -9999 }}
       onKeyDown={onKeyDown}
+      onClickCapture={() => {
+        restore.current = true
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {children}
+      {hint && <p className='u-menu-hint'>{hint}</p>}
     </section>,
     document.body
   )

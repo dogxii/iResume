@@ -2,14 +2,14 @@ import { defineMessages, tr } from '../i18n'
 import { dateOrdinal, parseDate } from '../model/dates'
 import { plainText } from '../model/inline'
 import type { Item, ResumeDoc, Section } from '../model/types'
-import { type LintSettings, RECOMMENDED } from './settings'
+import { type LintSettings, RECOMMENDED, type Rule } from './settings'
 
 export type Level = 'warn' | 'tip'
 
 export interface Suggestion {
   /** 稳定 id：规则 + 目标 + 内容摘要；内容改变后旧的忽略记录自动失效 */
   id: string
-  rule: string
+  rule: Rule
   level: Level
   /** 批注对齐的目标：'profile' 或条目 id */
   target: string
@@ -115,7 +115,7 @@ function itemRules(
   const bullets = item.bullets.map(plainText).filter((b) => b.trim())
   const all = [item.text, ...bullets].map(plainText).join('\n')
   const make = (
-    rule: string,
+    rule: Rule,
     level: Level,
     title: string,
     detail: string,

@@ -22,6 +22,13 @@ export function toast(text: string, action?: Toast['action'], ms = 3200) {
   }, ms)
 }
 
+/** 用户自己撤销 / 重做后，带「撤销」按钮的提示已经过时 */
+export function dismissToasts() {
+  if (!toasts.length) return
+  toasts = []
+  emit()
+}
+
 export function Toaster() {
   const list = useSyncExternalStore(
     (cb) => {

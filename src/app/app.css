@@ -192,9 +192,6 @@ kbd {
   box-shadow: var(--shadow-float);
   animation: pop-in 0.14s ease-out;
 }
-.u-pop.is-wide {
-  max-width: min(94vw, 720px);
-}
 .u-pop-title {
   padding: 8px 10px 6px;
   font-size: 12px;
@@ -240,6 +237,10 @@ kbd {
 .u-menu.is-wide {
   min-width: 300px;
 }
+.u-menu-blank {
+  flex-shrink: 0;
+  width: 15px;
+}
 .u-menu-label {
   padding: 8px 10px 4px;
   font-size: 12px;
@@ -254,6 +255,12 @@ kbd {
   padding: 6px 10px;
   font-size: 12px;
   color: var(--text-3);
+}
+.u-ctx .u-menu-hint {
+  max-width: 260px;
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 .u-menu-item {
   display: flex;
@@ -400,10 +407,11 @@ kbd {
 }
 
 /* —— 轻提示 —— */
+/* 放在底部：顶部中间是编辑器的「写作 | 设计」开关 */
 .u-toasts {
   position: fixed;
   left: 50%;
-  top: 16px;
+  bottom: calc(72px + env(safe-area-inset-bottom));
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -485,7 +493,7 @@ kbd {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(6px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

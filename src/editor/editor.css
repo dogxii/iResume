@@ -1,4 +1,10 @@
 .e-app {
+  /* 悬浮在纸面上的胶囊（顶栏、批注栏标题、底部状态条）共用的毛玻璃 */
+  --glass: rgb(255 255 255 / 0.86);
+  --glass-solid: rgb(255 255 255 / 0.94);
+  --glass-blur: saturate(1.6) blur(16px);
+  /* 顶栏胶囊下沿（10 + 44）再留 10px：贴在顶栏下方的东西从这里开始 */
+  --top-clear: 64px;
   position: relative;
   height: 100%;
   display: flex;
@@ -33,9 +39,9 @@
   padding: 0 6px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: rgb(255 255 255 / 0.78);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   transition:
     background-color 0.2s,
     box-shadow 0.2s;
@@ -48,7 +54,7 @@
 }
 /* 纸面滚到顶栏下面时，胶囊变得更实、带投影 */
 .e-top.is-scrolled :is(.e-top-left, .e-top-right, .e-mode) {
-  background: rgb(255 255 255 / 0.94);
+  background: var(--glass-solid);
   box-shadow: var(--shadow-float);
 }
 
@@ -215,16 +221,10 @@
   white-space: nowrap;
 }
 .e-sec-tools button:hover,
-.e-item-tools button:hover:not(:disabled),
+.e-item-tools button:hover,
 .e-head-tools button:hover {
   background: var(--hover);
   color: var(--text);
-}
-.e-item-tools button:disabled {
-  opacity: 0.3;
-}
-.e-item-tools button.is-danger:hover {
-  color: var(--danger);
 }
 .r-section:hover > .e-sec-tools,
 .r-section:focus-within > .e-sec-tools,
@@ -411,11 +411,11 @@ button.e-outline-row > .e-outline-name {
   right: 0;
   width: 236px;
 }
-/* 批注栏标题：随纸面滚动，到顶栏下方（距视口 64px）停住；
+/* 批注栏标题：随纸面滚动，到顶栏下方停住；
    sticky 的 top 从滚动容器的内边距内侧算起 */
 .e-notes-head {
   position: sticky;
-  top: calc(64px - var(--desk-top));
+  top: calc(var(--top-clear) - var(--desk-top));
   z-index: 6;
   height: 0;
 }
@@ -431,9 +431,9 @@ button.e-outline-row > .e-outline-name {
   padding: 0 4px 0 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.86);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   font-size: 12px;
   color: var(--text-2);
 }
@@ -451,8 +451,9 @@ button.e-outline-row > .e-outline-name {
 /* 收起后贴在右边缘，仍能看到建议数量 */
 .e-notes-tab {
   position: absolute;
-  top: 64px;
-  right: 10px;
+  top: var(--top-clear);
+  /* 留出常驻滚动条的位置 */
+  right: 20px;
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -462,9 +463,9 @@ button.e-outline-row > .e-outline-name {
   padding: 10px 0;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.86);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   color: var(--text-2);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -506,9 +507,8 @@ button.e-outline-row > .e-outline-name {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min(320px, 100%);
-  max-height: min(70vh, 640px);
-  overflow: auto;
+  width: 320px;
+  max-width: 100%;
 }
 .e-rules-group {
   display: flex;
@@ -635,7 +635,7 @@ button.e-outline-row > .e-outline-name {
   flex-direction: column;
   width: 380px;
   flex: none;
-  margin: 64px 10px 10px 0;
+  margin: var(--top-clear) 10px 10px 0;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
@@ -699,6 +699,12 @@ button.e-outline-row > .e-outline-name {
   grid-template-columns: repeat(2, 1fr);
   padding: 0;
 }
+/* 主题列表底部的操作条贴住设计栏底边，下面不露出缩略图 */
+.e-design .e-panel-foot {
+  bottom: -14px;
+  margin: 12px -14px -14px;
+  padding: 10px 14px;
+}
 /* 设计模式下纸面只读：点一下回到写作 */
 .e-paper.is-design {
   cursor: text;
@@ -716,9 +722,9 @@ button.e-outline-row > .e-outline-name {
   max-width: calc(100vw - 24px);
   padding: 5px;
   border-radius: 16px;
-  background: rgb(255 255 255 / 0.94);
-  backdrop-filter: saturate(1.8) blur(18px);
-  -webkit-backdrop-filter: saturate(1.8) blur(18px);
+  background: var(--glass-solid);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
 }
@@ -1106,8 +1112,8 @@ button.e-outline-row > .e-outline-name {
 .e-app.is-mobile .e-top.is-scrolled {
   background: color-mix(in srgb, var(--desk) 88%, transparent);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: saturate(1.6) blur(16px);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .e-app.is-mobile .e-docname {
   width: auto;

@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ArrowUpToLine,
   AtSign,
+  Check,
   Copy,
   Eye,
   EyeOff,
@@ -27,7 +28,7 @@ import type {
 } from '../model/types'
 import { requestFocus, revealField } from '../render/Field'
 import type { Tools } from '../render/Resume'
-import { undo } from '../store/store'
+import { ifUnchanged, undo } from '../store/store'
 import { MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { toast } from '../ui/toast'
@@ -122,7 +123,7 @@ export function paperTools(doc: ResumeDoc, a: Actions): Tools {
     header: () => <HeaderTools doc={doc} a={a} />,
     section: (s) => <SectionTools doc={doc} section={s} a={a} />,
     item: (s, item, index) => (
-      <ItemTools doc={doc} section={s} item={item} index={index} a={a} />
+      <ItemTools section={s} item={item} index={index} a={a} />
     ),
   }
 }
@@ -225,11 +226,18 @@ export function SectionMenu({
       {(['entries', 'rows', 'text'] as const).map((layout) => (
         <MenuItem
           key={layout}
+          role='menuitemradio'
           aria-checked={section.layout === layout}
+          icon={
+            section.layout === layout ? (
+              <Check size={15} />
+            ) : (
+              <span className='u-menu-blank' />
+            )
+          }
           onClick={run(() => a.setLayout(section.id, layout))}
         >
           {t[layout]}
-          {section.layout === layout ? ' ✓' : ''}
         </MenuItem>
       ))}
       <div className='u-menu-sep' />
@@ -246,7 +254,7 @@ export function SectionMenu({
           a.removeSection(section.id)
           toast(t.deleted(sectionLabel(section, lang)), {
             label: t.undo,
-            run: () => undo(doc.id),
+            run: ifUnchanged(doc.id, () => undo(doc.id)),
           })
         })}
       >
@@ -262,7 +270,6 @@ function ItemTools({
   index,
   a,
 }: {
-  doc: ResumeDoc
   section: Section
   item: Item
   index: number
@@ -274,7 +281,7 @@ function ItemTools({
   return (
     <div className='e-item-tools' onMouseDown={keep} contentEditable={false}>
       {section.items.length > 1 && (
-        // 键盘用户用旁边的上移 / 下移按钮
+        // 键盘用户用「⋯」菜单或 Shift+F10 里的上移 / 下移
         <span
           className='e-drag'
           draggable
