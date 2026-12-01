@@ -271,14 +271,12 @@ function step(id: string, from: 'past' | 'future') {
 export const undo = (id: string) => step(id, 'past')
 export const redo = (id: string) => step(id, 'future')
 /**
- * 给提示条上的「撤销」用：之后简历又有了改动（包括用户自己按了撤销）就什么也不做，
- * 免得多撤一步、撤掉别的修改。
+ * 给提示条上的「撤销」用：这之后简历有没有再变过（包括用户自己按了撤销）。
+ * 变过就不能再按那个「撤销」，否则会多撤一步、撤掉别的修改。
  */
-export function ifUnchanged(id: string, run: () => void): () => void {
+export function changedSince(id: string): () => boolean {
   const after = state.docs[id]
-  return () => {
-    if (state.docs[id] === after) run()
-  }
+  return () => state.docs[id] !== after
 }
 
 export function addDocs(docs: ResumeDoc[]): ResumeDoc[] {

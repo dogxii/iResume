@@ -28,7 +28,7 @@ import type {
 } from '../model/types'
 import { requestFocus, revealField } from '../render/Field'
 import type { Tools } from '../render/Resume'
-import { ifUnchanged, undo } from '../store/store'
+import { changedSince, undo } from '../store/store'
 import { MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { toast } from '../ui/toast'
@@ -254,7 +254,8 @@ export function SectionMenu({
           a.removeSection(section.id)
           toast(t.deleted(sectionLabel(section, lang)), {
             label: t.undo,
-            run: ifUnchanged(doc.id, () => undo(doc.id)),
+            run: () => undo(doc.id),
+            stale: changedSince(doc.id),
           })
         })}
       >

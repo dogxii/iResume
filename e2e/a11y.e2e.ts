@@ -36,6 +36,8 @@ test('无障碍：首页', async ({ page }) => {
 })
 
 test('无障碍：编辑器与面板', async ({ page }) => {
+  // 要扫十来个面板（设计的五个标签页、右键菜单……），WebKit 在整套并行时会超过默认 30 秒
+  test.slow()
   await openHome(page)
   await page.locator('.h-card-name').first().click()
   await expect(page.locator('.e-paper .r-paper')).toBeVisible()

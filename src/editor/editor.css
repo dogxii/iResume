@@ -28,6 +28,13 @@
 .e-top > * {
   pointer-events: auto;
 }
+/* 悬浮在纸面上的胶囊共用的毛玻璃外观 */
+:is(.e-top-left, .e-top-right, .e-mode, .e-notes-bar, .e-notes-tab) {
+  border: 1px solid var(--border);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
 .e-top-left,
 .e-top-right,
 .e-mode {
@@ -37,11 +44,7 @@
   min-width: 0;
   height: 44px;
   padding: 0 6px;
-  border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--glass);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   transition:
     background-color 0.2s,
     box-shadow 0.2s;
@@ -429,11 +432,7 @@ button.e-outline-row > .e-outline-name {
   width: 236px;
   height: 36px;
   padding: 0 4px 0 12px;
-  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--glass);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   font-size: 12px;
   color: var(--text-2);
 }
@@ -461,11 +460,7 @@ button.e-outline-row > .e-outline-name {
   gap: 4px;
   width: 36px;
   padding: 10px 0;
-  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--glass);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   color: var(--text-2);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

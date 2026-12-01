@@ -44,9 +44,9 @@ import { type EditApi, EditContext } from '../render/Field'
 import { Resume } from '../render/Resume'
 import { readLocal, readLocalJSON, writeLocal } from '../store/local'
 import {
+  changedSince,
   flushNow,
   getState,
-  ifUnchanged,
   markExported,
   redo,
   undo,
@@ -58,7 +58,7 @@ import type { Theme } from '../theme/types'
 import { ContextMenu } from '../ui/ContextMenu'
 import { IconButton, MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
-import { dismissToasts, toast } from '../ui/toast'
+import { pruneToasts, toast } from '../ui/toast'
 import { useMedia } from '../ui/useMedia'
 import { actions } from './actions'
 import {
@@ -214,12 +214,18 @@ type PanelId =
 const OUTLINE_KEY = 'iresume-outline'
 const NOTES_KEY = 'iresume-notes'
 /** 左边大纲、右边批注栏的展开状态；用户的选择会被记住 */
-function readPane(key: string, fallback: boolean) {
-  const saved = readLocal(key)
-  return saved === '1' || saved === '0' ? saved === '1' : fallback
+function usePane(key: string, fallback: () => boolean) {
+  const [open, setOpen] = useState(() => {
+    const saved = readLocal(key)
+    return saved === '1' || saved === '0' ? saved === '1' : fallback()
+  })
+  const toggle = () =>
+    setOpen((v) => {
+      writeLocal(key, v ? '0' : '1')
+      return !v
+    })
+  return [open, toggle] as const
 }
-const writePane = (key: string, open: boolean) =>
-  writeLocal(key, open ? '1' : '0')
 
 const MARKS_KEY = 'iresume-marks'
 type MarksPref = { on: boolean; base: MarksBase }
@@ -257,10 +263,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const [deskW, setDeskW] = useState(1000)
   const [printing, setPrinting] = useState(false)
   // 大纲默认在大屏展开、笔记本尺寸收起
-  const [outlineOpen, setOutlineOpen] = useState(() =>
-    readPane(OUTLINE_KEY, window.innerWidth >= 1440)
+  const [outlineOpen, toggleOutline] = usePane(
+    OUTLINE_KEY,
+    () => window.innerWidth >= 1440
   )
-  const [notesOpen, setNotesOpen] = useState(() => readPane(NOTES_KEY, true))
+  const [notesOpen, toggleNotes] = usePane(NOTES_KEY, () => true)
   const [showTips, setShowTips] = useState(() => !tipsDone())
   const [keysOpen, setKeysOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -336,19 +343,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     setPanel('match')
   }, [])
   // 宽屏常驻批注列：列宽固定，出现 / 消失批注时纸面不会忽大忽小
-  const rail = wide && !mobile && !preview && !design
+  const rail = wide && !preview && !design
   const showMarginNotes = rail && notesOpen
   const outline = wide && !preview && !design && outlineOpen
-  const toggleOutline = () =>
-    setOutlineOpen((v) => {
-      writePane(OUTLINE_KEY, !v)
-      return !v
-    })
-  const toggleNotes = () =>
-    setNotesOpen((v) => {
-      writePane(NOTES_KEY, !v)
-      return !v
-    })
 
   const editApi = useMemo<EditApi>(
     () => ({ update: a.update, focus: (t) => setActive(t) }),
@@ -411,11 +408,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     else
       toast(ok ? t.fitted(labels, target) : t.fitPartial(labels, target), {
         label: t.undoAction,
-        run: ifUnchanged(doc.id, () =>
+        run: () =>
           a.update((d) => {
             d.theme = before
-          })
-        ),
+          }),
+        stale: changedSince(doc.id),
       })
   }
 
@@ -466,14 +463,8 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     }
   }
 
-  const undoDoc = () => {
-    dismissToasts()
-    undo(doc.id)
-  }
-  const redoDoc = () => {
-    dismissToasts()
-    redo(doc.id)
-  }
+  // 内容一变，「撤销」类提示就过时了（包括自己按了撤销）
+  useEffect(() => pruneToasts(), [doc])
 
   // —— 快捷键 ——
   useEffect(() => {
@@ -481,10 +472,10 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       const mod = e.metaKey || e.ctrlKey
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        ;(e.shiftKey ? redoDoc : undoDoc)()
+        ;(e.shiftKey ? redo : undo)(doc.id)
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault()
-        redoDoc()
+        redo(doc.id)
       } else if (mod && e.key.toLowerCase() === 'p') {
         e.preventDefault()
         exportPdf()
@@ -523,8 +514,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       ) {
         // 部分浏览器不会把 Shift+F10 变成 contextmenu 事件，这里自己处理
         e.preventDefault()
-        const r = e.target.getBoundingClientRect()
-        openCtxAt(e.target, r.left, r.bottom + 4)
+        openCtxAt(e.target)
       } else if (e.key === '?' && !mod && !isTyping(e.target)) {
         e.preventDefault()
         setPanel(null)
@@ -573,15 +563,18 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     itemId?: string
   } | null>(null)
   const closeCtx = useCallback(() => setCtx(null), [])
-  /** 在 el 所属的条目或区块上打开菜单；不在区块里（如页眉）返回 false */
-  const openCtxAt = (el: HTMLElement, x: number, y: number) => {
+  /**
+   * 在 el 所属的条目或区块上打开菜单；不在区块里（如页眉）返回 false。
+   * 没有鼠标位置时（键盘打开）贴在 el 下方。
+   */
+  const openCtxAt = (el: HTMLElement, at?: { x: number; y: number }) => {
     const sec = el.closest<HTMLElement>('[data-section]')
     const sectionId = sec?.dataset.section
     if (!sec || !sectionId) return false
     const itemEl = el.closest<HTMLElement>('[data-item]')
+    const r = el.getBoundingClientRect()
     setCtx({
-      x,
-      y,
+      ...(at ?? { x: r.left, y: r.bottom + 4 }),
       sectionId,
       itemId: itemEl && sec.contains(itemEl) ? itemEl.dataset.item : undefined,
     })
@@ -591,12 +584,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     if (e.shiftKey && e.button === 2) return
     const sel = getSelection()
     if (sel && !sel.isCollapsed) return
-    const el = e.target as HTMLElement
-    // 键盘触发的 contextmenu 没有鼠标坐标，贴着当前元素
-    const r = el.getBoundingClientRect()
-    const [x, y] =
-      e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left, r.bottom + 4]
-    if (openCtxAt(el, x, y)) e.preventDefault()
+    const at =
+      e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
+    if (openCtxAt(e.target as HTMLElement, at)) e.preventDefault()
   }
   const ctxSection = ctx && doc.sections.find((s) => s.id === ctx.sectionId)
   const ctxItem = ctx && ctxSection?.items.find((i) => i.id === ctx.itemId)
@@ -668,14 +658,18 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             </fieldset>
           )}
           <div className='e-top-right'>
-            <IconButton label={t.undo} disabled={!hist?.undo} onClick={undoDoc}>
+            <IconButton
+              label={t.undo}
+              disabled={!hist?.undo}
+              onClick={() => undo(doc.id)}
+            >
               <Undo2 size={17} />
             </IconButton>
             {!mobile && (
               <IconButton
                 label={t.redo}
                 disabled={!hist?.redo}
-                onClick={redoDoc}
+                onClick={() => redo(doc.id)}
               >
                 <Redo2 size={17} />
               </IconButton>
@@ -855,19 +849,16 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
                     <Lightbulb size={14} />{' '}
                     {notes.length ? t.notesN(notes.length) : t.notes}
                   </span>
-                  <button
+                  <IconButton
                     ref={(el) => {
                       anchors.current.rules = el
                     }}
-                    type='button'
-                    className='u-icon-btn'
-                    aria-label={t.rules}
-                    title={t.rules}
+                    label={t.rules}
                     aria-expanded={panel === 'rules'}
                     onClick={() => toggle('rules')}
                   >
                     <SlidersHorizontal size={15} />
-                  </button>
+                  </IconButton>
                   <IconButton label={t.hideNotes} onClick={toggleNotes}>
                     <PanelRightClose size={15} />
                   </IconButton>

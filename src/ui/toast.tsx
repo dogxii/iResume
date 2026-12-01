@@ -3,7 +3,12 @@ import { useSyncExternalStore } from 'react'
 interface Toast {
   id: number
   text: string
-  action?: { label: string; run(): void }
+  action?: {
+    label: string
+    run(): void
+    /** 已经过时（例如之后又改了内容）：不再显示，也不再执行 */
+    stale?(): boolean
+  }
 }
 let toasts: Toast[] = []
 let seq = 0
@@ -22,10 +27,11 @@ export function toast(text: string, action?: Toast['action'], ms = 3200) {
   }, ms)
 }
 
-/** 用户自己撤销 / 重做后，带「撤销」按钮的提示已经过时 */
-export function dismissToasts() {
-  if (!toasts.length) return
-  toasts = []
+/** 收起已经过时的提示（内容变化后调用） */
+export function pruneToasts() {
+  const next = toasts.filter((t) => !t.action?.stale?.())
+  if (next.length === toasts.length) return
+  toasts = next
   emit()
 }
 
@@ -46,7 +52,7 @@ export function Toaster() {
             <button
               type='button'
               onClick={() => {
-                t.action?.run()
+                if (!t.action?.stale?.()) t.action?.run()
                 toasts = toasts.filter((x) => x.id !== t.id)
                 emit()
               }}
