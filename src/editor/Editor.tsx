@@ -1,19 +1,13 @@
 import {
   ArrowLeft,
-  Braces,
-  ClipboardCopy,
   Download,
   Eye,
   FileDiff,
-  FileJson,
-  FileText,
   History,
   Lightbulb,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
-  PenLine,
   Printer,
   Redo2,
   SlidersHorizontal,
@@ -22,9 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import {
-  type MouseEvent,
   type ReactNode,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -32,31 +24,17 @@ import {
   useState,
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { toJsonResume } from '../export/jsonresume'
-import { toMarkdown, toPlainText } from '../export/markdown'
-import { defineMessages, useLang, useT } from '../i18n'
+import { defineMessages, useT } from '../i18n'
 import { lint } from '../lint'
 import { useLintSettings } from '../lint/settings'
-import { toBundle } from '../migrate'
-import { computeMarks } from '../model/marks'
 import type { ResumeDoc } from '../model/types'
 import { type EditApi, EditContext } from '../render/Field'
 import { Resume } from '../render/Resume'
-import { readLocal, readLocalJSON, writeLocal } from '../store/local'
-import {
-  changedSince,
-  flushNow,
-  getState,
-  markExported,
-  redo,
-  undo,
-  useApp,
-  useSnapshots,
-} from '../store/store'
+import { readLocal, writeLocal } from '../store/local'
+import { flushNow, markExported, redo, undo, useApp } from '../store/store'
 import { pagePx } from '../theme/css'
 import type { Theme } from '../theme/types'
-import { ContextMenu } from '../ui/ContextMenu'
-import { IconButton, MenuItem } from '../ui/controls'
+import { IconButton } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { pruneToasts, toast } from '../ui/toast'
 import { useMedia } from '../ui/useMedia'
@@ -66,34 +44,28 @@ import {
   DesignBody,
   DesignPanel,
   type DesignTab,
+  ModeSwitch,
   useDesignLabels,
 } from './DesignPanel'
 import { useItemDrop } from './dragItems'
+import { ExportMenu } from './ExportMenu'
+import { FitStatus } from './FitStatus'
 import { HelpButton, hotkey, ShortcutsDialog, Tips, tipsDone } from './Help'
 import { LintRules } from './LintRules'
-import { MarksBar, type MarksBase, MarksLayer } from './Marks'
+import { MarksBar, MarksLayer, useMarks } from './Marks'
 import { MatchPanel } from './Match'
-import { FIT_STEPS, FIT_TARGET, type Measure, measurePaper } from './measure'
+import { type Measure, measurePaper } from './measure'
 import { focusTarget, MarginNotes, NotesList } from './Notes'
 import { AddSection, Outline } from './Outline'
 import { Pages } from './Pages'
-import { ItemMenu, paperTools, SectionMenu, sectionLabel } from './PaperTools'
-import { download, printResume, safeFilename } from './print'
+import { usePaperMenu } from './PaperMenu'
+import { paperTools } from './PaperTools'
+import { printResume, safeFilename } from './print'
 import { Versions } from './Versions'
 import './editor.css'
 
-const ZH_PAGES = ['', '一页', '两页']
-const EN_PAGES = ['', 'one page', 'two pages']
-
 const M = defineMessages(
   {
-    cantFit: '已经无法再压缩了，试试删减内容',
-    fitted: (steps: string[], n: number) =>
-      `已压缩到${ZH_PAGES[n]}：调整了${steps.join('、')}`,
-    fitPartial: (steps: string[], n: number) =>
-      `已尽量压缩（${steps.join('、')}），仍超出${ZH_PAGES[n]}`,
-    undoAction: '撤销',
-    copied: '纯文本已复制，可直接粘贴到网申表单',
     savedLocal: '已保存到本地',
     notesTitle: (n: number) => `写作建议 · ${n}`,
     export: '导出',
@@ -111,43 +83,19 @@ const M = defineMessages(
     hideOutline: `收起大纲 (${hotkey('\\')})`,
     marks: '修订标记',
     showOutline: `展开大纲 (${hotkey('\\')})`,
-    pdfHint: '在打印对话框中选择「存储为 PDF」，文字可选中、可被 ATS 解析',
-    jsonTitle: 'iResume 文件（JSON）',
-    jsonHint: '完整备份内容与主题，可在任何设备导入',
-    copyTitle: '复制纯文本',
-    copyHint: '粘贴到网申系统的「简历正文」文本框',
-    mdHint: '保留粗体与链接，适合邮件正文或个人主页',
-    jsonResumeHint: '通用开放格式，可在其他简历工具中使用',
     pageN: (n: number) => `第 ${n} 页`,
     previewBar: '预览 · 与导出的 PDF 完全一致',
     exportPdf: '导出 PDF',
     backToEdit: '返回编辑',
-    design: '设计',
-    pageFill: (page: number, pct: number) => `第 ${page} 页已用 ${pct}%`,
-    overflow: (pages: number, lines: number) => `${pages} 页 · 多 ${lines} 行`,
-    inTarget: (pages: number, pct: number) => `${pages} 页 · ${pct}%`,
-    fit: (n: number) => `压缩到${ZH_PAGES[n]}`,
     notes: '建议',
     rules: '批注规则',
-    itemMenu: '条目操作',
     statusBar: '页数与建议',
-    ctxHint: '按住 Shift 右键可用浏览器菜单（拼写检查、粘贴）',
     hideNotes: `收起建议 (${hotkey('/')})`,
     showNotes: `展开建议 (${hotkey('/')})`,
     notesN: (n: number) => `建议 ${n}`,
-    mode: '写作或设计',
-    write: '写作',
-    modeHint: `切换写作 / 设计（${hotkey('E')}）`,
     backToWrite: '点击回到写作',
   },
   {
-    cantFit: 'Can’t compress any further — try trimming some content',
-    fitted: (steps: string[], n: number) =>
-      `Fits on ${EN_PAGES[n]} — adjusted ${new Intl.ListFormat('en').format(steps)}`,
-    fitPartial: (steps: string[], n: number) =>
-      `Compressed as far as possible (${steps.join(', ')}), still over ${EN_PAGES[n]}`,
-    undoAction: 'Undo',
-    copied: 'Plain text copied — ready to paste into application forms',
     savedLocal: 'Saved locally',
     notesTitle: (n: number) => `Writing tips · ${n}`,
     export: 'Export',
@@ -165,36 +113,16 @@ const M = defineMessages(
     hideOutline: `Hide outline (${hotkey('\\')})`,
     marks: 'Change marks',
     showOutline: `Show outline (${hotkey('\\')})`,
-    pdfHint:
-      'Choose “Save as PDF” in the print dialog — text stays selectable and ATS-readable',
-    jsonTitle: 'iResume file (JSON)',
-    jsonHint: 'Full backup of content and theme, importable on any device',
-    copyTitle: 'Copy plain text',
-    copyHint: 'Paste into the resume text box of online applications',
-    mdHint: 'Keeps bold and links — good for emails or a personal site',
-    jsonResumeHint: 'Open standard format, usable in other resume tools',
     pageN: (n: number) => `Page ${n}`,
     previewBar: 'Preview · identical to the exported PDF',
     exportPdf: 'Export PDF',
     backToEdit: 'Back to editing',
-    design: 'Design',
-    pageFill: (page: number, pct: number) => `Page ${page} is ${pct}% full`,
-    overflow: (pages: number, lines: number) =>
-      `${pages} pages · ${lines} ${lines === 1 ? 'line' : 'lines'} over`,
-    inTarget: (pages: number, pct: number) =>
-      `${pages} ${pages === 1 ? 'page' : 'pages'} · ${pct}%`,
-    fit: (n: number) => `Fit to ${EN_PAGES[n]}`,
     notes: 'Tips',
     rules: 'Tip rules',
-    itemMenu: 'Entry actions',
     statusBar: 'Page count and tips',
-    ctxHint: 'Shift + right-click for the browser menu (spelling, paste)',
     hideNotes: `Hide tips (${hotkey('/')})`,
     showNotes: `Show tips (${hotkey('/')})`,
     notesN: (n: number) => `Tips ${n}`,
-    mode: 'Write or design',
-    write: 'Write',
-    modeHint: `Switch between writing and design (${hotkey('E')})`,
     backToWrite: 'Click to go back to writing',
   }
 )
@@ -227,27 +155,9 @@ function usePane(key: string, fallback: () => boolean) {
   return [open, toggle] as const
 }
 
-const MARKS_KEY = 'iresume-marks'
-type MarksPref = { on: boolean; base: MarksBase }
-/** 修订标记默认关闭；开关与对比基准按简历记住 */
-const allMarksPrefs = () => {
-  const all = readLocalJSON(MARKS_KEY)
-  return (all && typeof all === 'object' ? all : {}) as Record<string, unknown>
-}
-function readMarksPref(docId: string): MarksPref {
-  const p = allMarksPrefs()[docId] as Partial<MarksPref> | undefined
-  return p && typeof p.on === 'boolean' && typeof p.base === 'string'
-    ? (p as MarksPref)
-    : { on: false, base: 'session' }
-}
-function writeMarksPref(docId: string, pref: MarksPref) {
-  writeLocal(MARKS_KEY, JSON.stringify({ ...allMarksPrefs(), [docId]: pref }))
-}
-
 export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const t = useT(M)
   const designLabels = useDesignLabels()
-  const lang = useLang()
   const a = useMemo(() => actions(doc.id), [doc.id])
   const save = useApp((s) => s.save)
   const hist = useApp((s) => s.history[doc.id])
@@ -276,9 +186,15 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
   const [designTab, setDesignTab] = useState<DesignTab>('theme')
   const [previewTheme, setPreviewTheme] = useState<Theme | null>(null)
   const design = mode === 'design' && !mobile && !preview
+  const paperRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const deskRef = useRef<HTMLDivElement>(null)
+  const anchors = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({})
+  const marks = useMarks(doc, preview, stageRef)
+  const paperMenu = usePaperMenu(doc, a)
   const switchMode = (next: 'write' | 'design') => {
     setPanel(null)
-    setCtx(null)
+    paperMenu.close()
     setPreviewTheme(null)
     setMode(next)
   }
@@ -287,50 +203,10 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     () => (design && previewTheme ? { ...doc, theme: previewTheme } : doc),
     [design, previewTheme, doc]
   )
-  const paperRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const deskRef = useRef<HTMLDivElement>(null)
-  const anchors = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({})
 
   const lintSettings = useLintSettings()
   const notes = useMemo(() => lint(doc, lintSettings), [doc, lintSettings])
 
-  // —— 修订标记 ——
-  const sessionBase = useRef(doc)
-  const [marksPref, setMarksPrefState] = useState(() => readMarksPref(doc.id))
-  const setMarksPref = (p: MarksPref) => {
-    setMarksPrefState(p)
-    writeMarksPref(doc.id, p)
-  }
-  const snaps = useSnapshots(doc.id, marksPref.on)
-  const baseDoc = !marksPref.on
-    ? null
-    : marksPref.base === 'session'
-      ? sessionBase.current
-      : !snaps
-        ? null
-        : ((marksPref.base === 'export'
-            ? snaps.find((x) => x.exported)
-            : snaps.find((x) => x.id === marksPref.base)
-          )?.doc ?? sessionBase.current)
-  const marks = useMemo(
-    () => (baseDoc && !preview ? computeMarks(baseDoc, doc, lang) : []),
-    [baseDoc, doc, lang, preview]
-  )
-  const markStep = useRef(-1)
-  /** 「上一处 / 下一处」：按页边已经画出的标记从上到下轮换 */
-  const stepMark = (dir: 1 | -1) => {
-    const bars = [
-      ...(stageRef.current?.querySelectorAll<HTMLElement>('.e-mark') ?? []),
-    ].sort((p, q) => p.offsetTop - q.offsetTop)
-    if (!bars.length) return
-    markStep.current = (markStep.current + dir + bars.length) % bars.length
-    const bar = bars[markStep.current]
-    bar.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    bar.classList.remove('is-flash')
-    void bar.offsetWidth
-    bar.classList.add('is-flash')
-  }
   // 离开编辑器时立即写入，不等防抖
   useEffect(() => () => void flushNow(), [])
   useEffect(() => {
@@ -342,10 +218,10 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     )
     setPanel('match')
   }, [])
-  // 宽屏常驻批注列：列宽固定，出现 / 消失批注时纸面不会忽大忽小
+  // 宽屏写作时两侧常驻大纲与批注列；批注列宽固定，出现 / 消失批注时纸面不会忽大忽小
   const rail = wide && !preview && !design
   const showMarginNotes = rail && notesOpen
-  const outline = wide && !preview && !design && outlineOpen
+  const outline = rail && outlineOpen
 
   const editApi = useMemo<EditApi>(
     () => ({ update: a.update, focus: (t) => setActive(t) }),
@@ -383,39 +259,6 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
     // 切换写作 / 设计会换掉纸面元素，要重新挂上观察
   }, [shown, mobile, preview, design])
 
-  const target = lintSettings.pages
-  // fill 是总内容 / 单页高度，不算分页时整块挪到下一页留下的空白；页数也要对上
-  const fits = (m: Measure) =>
-    m.pages <= target && m.fill <= target - 1 + FIT_TARGET
-  const fitPages = () => {
-    const paper = paperRef.current?.querySelector<HTMLElement>('.r-paper')
-    if (!paper) return
-    const before = getState().docs[doc.id].theme
-    let changed: (typeof FIT_STEPS)[number][] = []
-    for (let guard = 0; guard < 80; guard++) {
-      const theme = getState().docs[doc.id].theme
-      if (fits(measurePaper(paper, theme))) break
-      const draft = structuredClone(theme)
-      const step = FIT_STEPS.find((s) => s.apply(draft))
-      if (!step) break
-      if (!changed.includes(step)) changed = [...changed, step]
-      flushSync(() => a.theme((t) => Object.assign(t, draft), 'fit'))
-    }
-    const after = getState().docs[doc.id].theme
-    const ok = fits(measurePaper(paper, after))
-    const labels = changed.map((s) => s.label[lang])
-    if (changed.length === 0) toast(t.cantFit)
-    else
-      toast(ok ? t.fitted(labels, target) : t.fitPartial(labels, target), {
-        label: t.undoAction,
-        run: () =>
-          a.update((d) => {
-            d.theme = before
-          }),
-        stale: changedSince(doc.id),
-      })
-  }
-
   const exportPdf = () => {
     setPanel(null)
     void flushNow().then(() => markExported(doc.id))
@@ -434,33 +277,6 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       m?.pages,
       m?.breaks
     )
-  }
-  const exportJson = () => {
-    setPanel(null)
-    download(
-      `${safeFilename(doc.name)}.iresume.json`,
-      JSON.stringify(toBundle([doc]), null, 2)
-    )
-  }
-  const exportMarkdown = () => {
-    setPanel(null)
-    download(`${safeFilename(doc.name)}.md`, toMarkdown(doc), 'text/markdown')
-  }
-  const exportJsonResume = () => {
-    setPanel(null)
-    download(
-      `${safeFilename(doc.name)}.resume.json`,
-      JSON.stringify(toJsonResume(doc), null, 2)
-    )
-  }
-  const copyText = async () => {
-    setPanel(null)
-    try {
-      await navigator.clipboard.writeText(toPlainText(doc))
-      toast(t.copied)
-    } catch {
-      download(`${safeFilename(doc.name)}.txt`, toPlainText(doc), 'text/plain')
-    }
   }
 
   // 内容一变，「撤销」类提示就过时了（包括自己按了撤销）
@@ -514,7 +330,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       ) {
         // 部分浏览器不会把 Shift+F10 变成 contextmenu 事件，这里自己处理
         e.preventDefault()
-        openCtxAt(e.target)
+        paperMenu.openAt(e.target)
       } else if (e.key === '?' && !mod && !isTyping(e.target)) {
         e.preventDefault()
         setPanel(null)
@@ -554,47 +370,6 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       <span>{label}</span>
     </button>
   )
-
-  // —— 右键菜单：条目、区块；选中了文字或按住 Shift 时保留浏览器菜单 ——
-  const [ctx, setCtx] = useState<{
-    x: number
-    y: number
-    sectionId: string
-    itemId?: string
-  } | null>(null)
-  const closeCtx = useCallback(() => setCtx(null), [])
-  /**
-   * 在 el 所属的条目或区块上打开菜单；不在区块里（如页眉）返回 false。
-   * 没有鼠标位置时（键盘打开）贴在 el 下方。
-   */
-  const openCtxAt = (el: HTMLElement, at?: { x: number; y: number }) => {
-    const sec = el.closest<HTMLElement>('[data-section]')
-    const sectionId = sec?.dataset.section
-    if (!sec || !sectionId) return false
-    const itemEl = el.closest<HTMLElement>('[data-item]')
-    const r = el.getBoundingClientRect()
-    setCtx({
-      ...(at ?? { x: r.left, y: r.bottom + 4 }),
-      sectionId,
-      itemId: itemEl && sec.contains(itemEl) ? itemEl.dataset.item : undefined,
-    })
-    return true
-  }
-  const openCtx = (e: MouseEvent) => {
-    if (e.shiftKey && e.button === 2) return
-    const sel = getSelection()
-    if (sel && !sel.isCollapsed) return
-    const at =
-      e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
-    if (openCtxAt(e.target as HTMLElement, at)) e.preventDefault()
-  }
-  const ctxSection = ctx && doc.sections.find((s) => s.id === ctx.sectionId)
-  const ctxItem = ctx && ctxSection?.items.find((i) => i.id === ctx.itemId)
-  // 菜单开着时条目或区块没了（例如按了撤销）：关掉，别悄悄变成另一份菜单
-  const ctxGone = !!ctx && (!ctxSection || (!!ctx.itemId && !ctxItem))
-  useEffect(() => {
-    if (ctxGone) setCtx(null)
-  }, [ctxGone])
 
   const activeSection =
     active?.itemId === 'profile' ? 'profile' : active?.sectionId
@@ -639,24 +414,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
                   : t.saved}
             </span>
           </div>
-          {!mobile && (
-            <fieldset className='e-mode' aria-label={t.mode} title={t.modeHint}>
-              <button
-                type='button'
-                aria-pressed={!design}
-                onClick={() => switchMode('write')}
-              >
-                <PenLine size={15} /> {t.write}
-              </button>
-              <button
-                type='button'
-                aria-pressed={design}
-                onClick={() => switchMode('design')}
-              >
-                <Palette size={15} /> {t.design}
-              </button>
-            </fieldset>
-          )}
+          {!mobile && <ModeSwitch design={design} onChange={switchMode} />}
           <div className='e-top-right'>
             <IconButton
               label={t.undo}
@@ -706,9 +464,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
             </Popover>
             <IconButton
               label={t.marks}
-              aria-pressed={marksPref.on}
-              className={marksPref.on ? 'is-on' : ''}
-              onClick={() => setMarksPref({ ...marksPref, on: !marksPref.on })}
+              aria-pressed={marks.on}
+              className={marks.on ? 'is-on' : ''}
+              onClick={marks.toggle}
             >
               <FileDiff size={17} />
             </IconButton>
@@ -764,59 +522,28 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               align='end'
               title={t.export}
             >
-              <div className='u-menu is-wide' role='menu'>
-                <MenuItem
-                  icon={<Printer size={16} />}
-                  hint={hotkey('P')}
-                  onClick={exportPdf}
-                >
-                  <b>PDF</b>
-                  <small>{t.pdfHint}</small>
-                </MenuItem>
-                <MenuItem icon={<FileJson size={16} />} onClick={exportJson}>
-                  <b>{t.jsonTitle}</b>
-                  <small>{t.jsonHint}</small>
-                </MenuItem>
-                <div className='u-menu-sep' />
-                <MenuItem icon={<ClipboardCopy size={16} />} onClick={copyText}>
-                  <b>{t.copyTitle}</b>
-                  <small>{t.copyHint}</small>
-                </MenuItem>
-                <MenuItem
-                  icon={<FileText size={16} />}
-                  onClick={exportMarkdown}
-                >
-                  <b>Markdown</b>
-                  <small>{t.mdHint}</small>
-                </MenuItem>
-                <MenuItem
-                  icon={<Braces size={16} />}
-                  onClick={exportJsonResume}
-                >
-                  <b>JSON Resume</b>
-                  <small>{t.jsonResumeHint}</small>
-                </MenuItem>
-              </div>
+              <ExportMenu
+                doc={doc}
+                onPdf={exportPdf}
+                onDone={() => setPanel(null)}
+              />
             </Popover>
           </div>
         </header>
       )}
 
-      {marksPref.on && !preview && (
+      {marks.on && !preview && (
         <MarksBar
-          count={marks.length}
-          base={marksPref.base}
-          snapshots={snaps ?? []}
-          onBase={(base) => {
-            markStep.current = -1
-            setMarksPref({ ...marksPref, base })
-          }}
-          onStep={stepMark}
-          onClose={() => setMarksPref({ ...marksPref, on: false })}
+          count={marks.marks.length}
+          base={marks.base}
+          snapshots={marks.snapshots}
+          onBase={marks.setBase}
+          onStep={marks.step}
+          onClose={marks.toggle}
         />
       )}
       <div className='e-body'>
-        {wide && !preview && !design && (
+        {rail && (
           <Outline
             doc={doc}
             a={a}
@@ -872,7 +599,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               style={{ zoom }}
               title={design ? t.backToWrite : undefined}
               onClick={design ? () => switchMode('write') : undefined}
-              onContextMenu={design || preview || mobile ? undefined : openCtx}
+              onContextMenu={
+                design || preview || mobile
+                  ? undefined
+                  : paperMenu.onContextMenu
+              }
             >
               {preview ? (
                 <>
@@ -908,9 +639,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
                   ))
                 )}
             </div>
-            {marksPref.on && !preview && (
+            {marks.on && !preview && (
               <MarksLayer
-                marks={marks}
+                marks={marks.marks}
                 paper={paperRef.current}
                 stage={stageRef.current}
                 layoutKey={`${zoom}|${outlineOpen}`}
@@ -980,37 +711,19 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
         <div
           className={`e-dock ${mobile ? '' : 'is-status'}`}
           role='toolbar'
-          aria-label={mobile ? t.design : t.statusBar}
+          aria-label={mobile ? designLabels.label : t.statusBar}
         >
           {mobile &&
             DESIGN_TABS.map(({ id, Icon }) =>
               dockBtn(id, <Icon size={16} />, designLabels[id])
             )}
           {!mobile && measure && (
-            <>
-              <span
-                className={`e-fit ${measure.pages > target ? 'is-over' : ''}`}
-                title={t.pageFill(
-                  measure.pages,
-                  Math.round((measure.fill - measure.pages + 1) * 100)
-                )}
-              >
-                {measure.pages > target
-                  ? t.overflow(measure.pages, measure.overflowLines)
-                  : t.inTarget(
-                      measure.pages,
-                      Math.min(
-                        100,
-                        Math.round((measure.fill - measure.pages + 1) * 100)
-                      )
-                    )}
-              </span>
-              {measure.pages > target && (
-                <button type='button' className='e-dock-fit' onClick={fitPages}>
-                  {t.fit(target)}
-                </button>
-              )}
-            </>
+            <FitStatus
+              docId={doc.id}
+              a={a}
+              measure={measure}
+              paper={paperRef}
+            />
           )}
           {!rail && !design && (
             <>
@@ -1058,30 +771,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
           }}
         />
       </Popover>
-      {ctx && ctxSection && !ctxGone && (
-        <ContextMenu
-          at={ctx}
-          label={ctxItem ? t.itemMenu : sectionLabel(ctxSection, lang)}
-          hint={t.ctxHint}
-          onClose={closeCtx}
-        >
-          {ctxItem ? (
-            <ItemMenu
-              section={ctxSection}
-              item={ctxItem}
-              a={a}
-              close={closeCtx}
-            />
-          ) : (
-            <SectionMenu
-              doc={doc}
-              section={ctxSection}
-              a={a}
-              close={closeCtx}
-            />
-          )}
-        </ContextMenu>
-      )}
+      {paperMenu.menu}
       <Popover
         anchor={anchors.current.rules ?? anchors.current.notes ?? null}
         open={panel === 'rules'}

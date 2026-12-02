@@ -1,8 +1,16 @@
 import { ChevronDown, ChevronUp, Undo2, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { defineMessages, useT } from '../i18n'
-import { type Mark, wordDiff } from '../model/marks'
-import type { Snapshot } from '../model/types'
+import {
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { defineMessages, useLang, useT } from '../i18n'
+import { computeMarks, type Mark, wordDiff } from '../model/marks'
+import type { ResumeDoc, Snapshot } from '../model/types'
+import { readLocalJSON, writeLocal } from '../store/local'
+import { useSnapshots } from '../store/store'
 import { Popover } from '../ui/Popover'
 import { stamp } from '../ui/time'
 
@@ -44,6 +52,81 @@ const M = defineMessages(
 
 /** 修改标记的对比基准：本次打开时 / 上次导出时 / 某个历史版本 id */
 export type MarksBase = 'session' | 'export' | (string & {})
+
+const KEY = 'iresume-marks'
+type Pref = { on: boolean; base: MarksBase }
+/** 修订标记默认关闭；开关与对比基准按简历记住 */
+const allPrefs = () => {
+  const all = readLocalJSON(KEY)
+  return (all && typeof all === 'object' ? all : {}) as Record<string, unknown>
+}
+function readPref(docId: string): Pref {
+  const p = allPrefs()[docId] as Partial<Pref> | undefined
+  return p && typeof p.on === 'boolean' && typeof p.base === 'string'
+    ? (p as Pref)
+    : { on: false, base: 'session' }
+}
+
+/**
+ * 修订标记的状态：开关、对比基准、算出的修改，以及「上一处 / 下一处」。
+ * hidden 时（预览）不计算标记，但开关照旧保留。
+ */
+export function useMarks(
+  doc: ResumeDoc,
+  hidden: boolean,
+  stage: RefObject<HTMLElement | null>
+) {
+  const lang = useLang()
+  const session = useRef(doc)
+  const [pref, setPrefState] = useState(() => readPref(doc.id))
+  const setPref = (p: Pref) => {
+    setPrefState(p)
+    writeLocal(KEY, JSON.stringify({ ...allPrefs(), [doc.id]: p }))
+  }
+  const snaps = useSnapshots(doc.id, pref.on)
+  const baseDoc = !pref.on
+    ? null
+    : pref.base === 'session'
+      ? session.current
+      : !snaps
+        ? null
+        : ((pref.base === 'export'
+            ? snaps.find((x) => x.exported)
+            : snaps.find((x) => x.id === pref.base)
+          )?.doc ?? session.current)
+  const marks = useMemo(
+    () => (baseDoc && !hidden ? computeMarks(baseDoc, doc, lang) : []),
+    [baseDoc, doc, lang, hidden]
+  )
+
+  const stepAt = useRef(-1)
+  /** 按页边已经画出的标记从上到下轮换 */
+  const step = (dir: 1 | -1) => {
+    const bars = [
+      ...(stage.current?.querySelectorAll<HTMLElement>('.e-mark') ?? []),
+    ].sort((p, q) => p.offsetTop - q.offsetTop)
+    if (!bars.length) return
+    stepAt.current = (stepAt.current + dir + bars.length) % bars.length
+    const bar = bars[stepAt.current]
+    bar.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    bar.classList.remove('is-flash')
+    void bar.offsetWidth
+    bar.classList.add('is-flash')
+  }
+
+  return {
+    on: pref.on,
+    base: pref.base,
+    marks,
+    snapshots: snaps ?? [],
+    toggle: () => setPref({ ...pref, on: !pref.on }),
+    setBase: (base: MarksBase) => {
+      stepAt.current = -1
+      setPref({ ...pref, base })
+    },
+    step,
+  }
+}
 
 /** 找到一处修改在纸面上对应的元素与纵向位置 */
 function resolveMark(paper: HTMLElement, m: Mark) {

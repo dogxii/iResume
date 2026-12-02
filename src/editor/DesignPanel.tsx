@@ -2,6 +2,7 @@ import {
   Columns3,
   type LucideIcon,
   Palette,
+  PenLine,
   Ruler,
   Sparkles,
   Type,
@@ -10,6 +11,7 @@ import { defineMessages, useT } from '../i18n'
 import type { ResumeDoc } from '../model/types'
 import type { Theme } from '../theme/types'
 import type { Actions } from './actions'
+import { hotkey } from './Help'
 import {
   ColorPanel,
   LayoutPanel,
@@ -28,6 +30,9 @@ const M = defineMessages(
     type: '字体',
     color: '颜色',
     space: '间距',
+    write: '写作',
+    mode: '写作或设计',
+    modeHint: `切换写作 / 设计（${hotkey('E')}）`,
     hint: '点纸面或按 Esc 回到写作',
     hintTheme: '停在主题上先看效果，点击才换上；Esc 回到写作',
   },
@@ -38,6 +43,9 @@ const M = defineMessages(
     type: 'Type',
     color: 'Color',
     space: 'Spacing',
+    write: 'Write',
+    mode: 'Write or design',
+    modeHint: `Switch between writing and design (${hotkey('E')})`,
     hint: 'Click the page or press Esc to go back to writing',
     hintTheme: 'Hover to preview, click to apply; Esc to go back',
   }
@@ -52,6 +60,35 @@ export const DESIGN_TABS: { id: DesignTab; Icon: LucideIcon }[] = [
   { id: 'space', Icon: Ruler },
 ]
 export const useDesignLabels = () => useT(M)
+
+/** 顶栏中间的「写作 / 设计」切换 */
+export function ModeSwitch({
+  design,
+  onChange,
+}: {
+  design: boolean
+  onChange(mode: 'write' | 'design'): void
+}) {
+  const t = useT(M)
+  return (
+    <fieldset className='e-mode' aria-label={t.mode} title={t.modeHint}>
+      <button
+        type='button'
+        aria-pressed={!design}
+        onClick={() => onChange('write')}
+      >
+        <PenLine size={15} /> {t.write}
+      </button>
+      <button
+        type='button'
+        aria-pressed={design}
+        onClick={() => onChange('design')}
+      >
+        <Palette size={15} /> {t.label}
+      </button>
+    </fieldset>
+  )
+}
 
 export function DesignBody({
   tab,
