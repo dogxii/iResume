@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test'
 import { openHome, watchErrors } from './helpers'
 
+test('输入后立即刷新也能保留刚写的内容和新建文档', async ({ page }) => {
+  await openHome(page)
+  await page.getByRole('button', { name: '空白简历' }).click()
+  const name = page.locator('.e-paper .r-name').first()
+  for (const text of ['小林', '小夏']) {
+    await name.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.insertText(text)
+    await page.reload()
+    await expect(name).toHaveText(text)
+  }
+})
+
 test('新建空白简历：直接在纸面上编辑、拆分要点、撤销', async ({ page }) => {
   const errors = watchErrors(page)
   await openHome(page)

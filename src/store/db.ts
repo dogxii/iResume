@@ -40,6 +40,7 @@ export interface Database {
 
 export function openDatabase(factory: IDBFactory = indexedDB): Database {
   let pending: Promise<IDBDatabase> | null = null
+  let connection: IDBDatabase | undefined
   const db = () => {
     pending ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = factory.open(DB_NAME, DB_VERSION)
@@ -55,7 +56,10 @@ export function openDatabase(factory: IDBFactory = indexedDB): Database {
         }
         if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv')
       }
-      request.onsuccess = () => resolve(request.result)
+      request.onsuccess = () => {
+        connection = request.result
+        resolve(connection)
+      }
       request.onerror = () => {
         pending = null
         reject(request.error ?? new Error(tr(M).openFailed))
@@ -78,8 +82,13 @@ export function openDatabase(factory: IDBFactory = indexedDB): Database {
       return promisify(os.get(id) as IDBRequest<ResumeDoc | undefined>)
     },
     async putDocs(docs) {
-      const { tx, os } = await store('docs', 'readwrite')
+      // pagehide 时不能等下一次异步调度。复用已打开的连接，在当前事件内
+      // 提交所有写入，正常编辑时仍等事务完成才向界面报告保存成功。
+      const database = connection ?? (await db())
+      const tx = database.transaction('docs', 'readwrite')
+      const os = tx.objectStore('docs')
       for (const doc of docs) os.put(doc)
+      tx.commit?.()
       await done(tx)
     },
     async deleteDoc(id) {

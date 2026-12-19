@@ -103,6 +103,8 @@ async function flush() {
   clearTimeout(timer)
   pendingSince = 0
   if (!db || dirty.size === 0) return
+  if (typeof window !== 'undefined')
+    window.removeEventListener('beforeunload', flush)
   const ids = [...dirty]
   dirty.clear()
   const docs = ids.map((id) => state.docs[id]).filter(Boolean)
@@ -123,6 +125,10 @@ const SAVE_MAX_WAIT = 2000
 let pendingSince = 0
 
 function persist(id: string) {
+  if (typeof window !== 'undefined' && !dirty.size) {
+    // WebKit 在 pagehide 时可能已经关闭数据库。只在有改动时监听离开页面。
+    window.addEventListener('beforeunload', flush)
+  }
   dirty.add(id)
   if (state.save !== 'pending') set({ save: 'pending' })
   clearTimeout(timer)
