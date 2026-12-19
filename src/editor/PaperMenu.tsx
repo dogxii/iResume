@@ -1,4 +1,11 @@
-import { type MouseEvent, useCallback, useEffect, useState } from 'react'
+import {
+  type MouseEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { defineMessages, useLang, useT } from '../i18n'
 import type { ResumeDoc } from '../model/types'
 import { ContextMenu } from '../ui/ContextMenu'
@@ -31,6 +38,15 @@ export function usePaperMenu(doc: ResumeDoc, a: Actions) {
     itemId?: string
   } | null>(null)
   const close = useCallback(() => setCtx(null), [])
+  // WebKit 在右键按下后、contextmenu 之前会自动选中光标下的词。
+  // 只对原本没有选区的鼠标右键接管菜单，保留手动选区和触摸长按。
+  const rightPress = useRef<EventTarget | null>(null)
+  const onPointerDownCapture = (e: PointerEvent) => {
+    rightPress.current =
+      e.pointerType === 'mouse' && e.button === 2 && getSelection()?.isCollapsed
+        ? e.target
+        : null
+  }
 
   /**
    * 在 el 所属的条目或区块上打开菜单；不在区块里（如页眉）返回 false。
@@ -50,12 +66,17 @@ export function usePaperMenu(doc: ResumeDoc, a: Actions) {
     return true
   }
   const onContextMenu = (e: MouseEvent) => {
+    const autoSelected = e.button === 2 && rightPress.current === e.target
+    rightPress.current = null
     if (e.shiftKey && e.button === 2) return
     const sel = getSelection()
-    if (sel && !sel.isCollapsed) return
+    if (sel && !sel.isCollapsed && !autoSelected) return
     const at =
       e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
-    if (openAt(e.target as HTMLElement, at)) e.preventDefault()
+    if (openAt(e.target as HTMLElement, at)) {
+      e.preventDefault()
+      if (autoSelected && sel && !sel.isCollapsed) sel.removeAllRanges()
+    }
   }
 
   const section = ctx && doc.sections.find((s) => s.id === ctx.sectionId)
@@ -82,5 +103,5 @@ export function usePaperMenu(doc: ResumeDoc, a: Actions) {
       </ContextMenu>
     ) : null
 
-  return { openAt, onContextMenu, close, menu }
+  return { openAt, onPointerDownCapture, onContextMenu, close, menu }
 }

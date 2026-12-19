@@ -599,6 +599,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               style={{ zoom }}
               title={design ? t.backToWrite : undefined}
               onClick={design ? () => switchMode('write') : undefined}
+              onPointerDownCapture={
+                design || preview || mobile
+                  ? undefined
+                  : paperMenu.onPointerDownCapture
+              }
               onContextMenu={
                 design || preview || mobile
                   ? undefined

@@ -195,6 +195,7 @@
   user-select: none;
 }
 .e-sec-tools {
+  --hover-gap: 0 -12px 0 100%;
   flex-direction: column;
   top: -2px;
   right: calc(100% + 10px);
@@ -204,8 +205,15 @@
   right: -6px;
 }
 .e-head-tools {
+  --hover-gap: 100% 0 -8px;
   top: -34px;
   right: 0;
+}
+/* 把浮动工具和所属内容间的空隙接起来，慢移鼠标时仍能点到按钮。 */
+.e-app:not(.is-mobile) :is(.e-sec-tools, .e-item-tools, .e-head-tools)::before {
+  content: "";
+  position: absolute;
+  inset: var(--hover-gap, 100% 0 -4px);
 }
 .e-sec-tools button,
 .e-item-tools button,
@@ -249,6 +257,7 @@
   top: -28px;
 }
 .r-aside .e-sec-tools {
+  --hover-gap: 100% 0 -4px;
   right: auto;
   left: 2px;
   top: -30px;
@@ -1077,6 +1086,7 @@ button.e-outline-row > .e-outline-name {
     padding-right: 16px;
   }
   .e-sec-tools {
+    --hover-gap: 100% 0 -4px;
     right: auto;
     left: 6px;
     top: -30px;

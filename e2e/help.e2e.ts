@@ -77,6 +77,14 @@ test('悬停不改变版面；城市、链接、技术栈从条目菜单添加',
     .nth(1)
   await expect(entry.locator('.r-links')).toBeHidden()
   await entry.hover()
+  // 浮动工具栏与正文之间有一小段留白。分步越过，不能误切到上一条。
+  const more = entry.getByRole('button', { name: '更多操作' })
+  const rect = await more.boundingBox()
+  if (!rect) throw new Error('条目工具栏没有显示')
+  const x = rect.x + rect.width / 2
+  await page.mouse.move(x, rect.y + rect.height + 9)
+  await page.mouse.move(x, rect.y + rect.height / 2, { steps: 24 })
+  await expect(more).toHaveCSS('pointer-events', 'auto')
   await entry.getByRole('button', { name: '更多操作' }).click()
   await page.getByRole('menuitem', { name: '链接' }).click()
   await expect(entry.locator('.r-links')).toBeFocused()
