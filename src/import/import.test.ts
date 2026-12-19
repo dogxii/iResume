@@ -8,6 +8,18 @@ import { joinWrapped, stripBullet, textToLines } from './lines'
 import { normDate, parseResume, titleKind } from './parse'
 import { itemsToLines, type PdfItem } from './pdf'
 
+it('识别 PDF 中用部首编码的区块名，原有标点和特殊字符不变', () => {
+  const row = (str: string, y: number) => ({ str, y, x: 45, w: 90, h: 14 })
+  const lines = itemsToLines([
+    [row('⼯作经历', 680), row('项⽬经历', 640), row('⼩组（①）C＋＋', 600)],
+  ])
+  expect(lines.map((line) => line.text)).toEqual([
+    '工作经历',
+    '项目经历',
+    '小组（①）C＋＋',
+  ])
+})
+
 const n = (s: string) =>
   s
     .replace(/\*\*/g, '')

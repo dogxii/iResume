@@ -18,6 +18,10 @@ interface Raw {
 const BULLET_GLYPH = new RegExp(`^[${GLYPHS}]$`)
 const LEADING_GLYPH = new RegExp(`^[${GLYPHS}]`)
 
+// 部分中文字体在 PDF 中使用康熙部首编码，如「⼯作经历」。
+// 只还原这些字形，保留全角标点、带圈数字和技术名称的原文。
+const CJK_RADICALS = /[\u2f00-\u2fd5]/g
+
 /**
  * 把一页页的文字项还原成行。
  * - 先找竖向的栏间空白：没有任何文字跨过它、且左边一栏有正文（不只是侧标题）时，按两栏分别读；
@@ -28,7 +32,12 @@ const LEADING_GLYPH = new RegExp(`^[${GLYPHS}]`)
 export function itemsToLines(pages: PdfItem[][]): Line[] {
   const out: Line[] = []
   for (const page of pages) {
-    const items = page.filter((it) => it.str.trim())
+    const items = page
+      .filter((it) => it.str.trim())
+      .map((item) => ({
+        ...item,
+        str: item.str.replace(CJK_RADICALS, (glyph) => glyph.normalize('NFKC')),
+      }))
     for (const column of splitColumns(items)) {
       const sorted = [...column].sort((a, b) => b.y - a.y || a.x - b.x)
       const raws: Raw[] = []
