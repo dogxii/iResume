@@ -37,7 +37,7 @@ import type { Theme } from '../theme/types'
 import { IconButton } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { pruneToasts, toast } from '../ui/toast'
-import { useMedia } from '../ui/useMedia'
+import { scrollBehavior, useMedia } from '../ui/useMedia'
 import { actions } from './actions'
 import {
   DESIGN_TABS,
@@ -84,7 +84,7 @@ const M = defineMessages(
     marks: '修订标记',
     showOutline: `展开大纲 (${hotkey('\\')})`,
     pageN: (n: number) => `第 ${n} 页`,
-    previewBar: '预览 · 与导出的 PDF 完全一致',
+    previewBar: '预览',
     exportPdf: '导出 PDF',
     backToEdit: '返回编辑',
     notes: '建议',
@@ -114,7 +114,7 @@ const M = defineMessages(
     marks: 'Change marks',
     showOutline: `Show outline (${hotkey('\\')})`,
     pageN: (n: number) => `Page ${n}`,
-    previewBar: 'Preview · identical to the exported PDF',
+    previewBar: 'Preview',
     exportPdf: 'Export PDF',
     backToEdit: 'Back to editing',
     notes: 'Tips',
@@ -209,6 +209,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
 
   // 离开编辑器时立即写入，不等防抖
   useEffect(() => () => void flushNow(), [])
+  useEffect(() => {
+    document.title = `${doc.name.trim() || t.untitled} · iResume`
+  }, [doc.name, t.untitled])
   useEffect(() => {
     if (!window.location.hash.endsWith('#match')) return
     window.history.replaceState(
@@ -316,6 +319,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
         design &&
         !panel &&
         !keysOpen &&
+        !document.querySelector('dialog[open]') &&
         !e.defaultPrevented &&
         !isTyping(e.target)
       ) {
@@ -348,7 +352,7 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
       `[data-section="${CSS.escape(target)}"]`
     )
     if (!el) return
-    el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    el.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
     el.querySelector<HTMLElement>('.r-heading .f')?.focus({
       preventScroll: true,
     })
@@ -443,7 +447,11 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               onClick={() => toggle('match')}
             >
               <Target size={16} />
-              {!mobile && (doc.target?.company || doc.target?.role || t.match)}
+              {!mobile && (
+                <span>
+                  {doc.target?.company || doc.target?.role || t.match}
+                </span>
+              )}
             </button>
             <Popover
               anchor={anchors.current.match ?? null}
@@ -511,6 +519,9 @@ export function Editor({ doc, onExit }: { doc: ResumeDoc; onExit(): void }) {
               }}
               type='button'
               className='u-btn is-primary is-md'
+              aria-label={t.export}
+              title={mobile ? t.export : undefined}
+              aria-expanded={panel === 'export'}
               onClick={() => toggle('export')}
             >
               <Download size={15} /> {mobile ? '' : t.export}

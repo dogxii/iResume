@@ -2,20 +2,21 @@ import { Check, SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { defineMessages, useT } from '../i18n'
 import type { Suggestion } from '../lint'
+import { scrollBehavior } from '../ui/useMedia'
 
 const M = defineMessages(
   {
     dismissThis: '忽略这条建议',
     dismiss: '忽略',
-    empty: '没有建议了，写得不错。',
-    idle: '写作建议会出现在这里',
+    empty: '暂无建议',
+    idle: '暂无建议',
     rules: '批注规则',
   },
   {
     dismissThis: 'Dismiss this suggestion',
     dismiss: 'Dismiss',
-    empty: 'No suggestions left. Nicely done.',
-    idle: 'Writing tips will appear here',
+    empty: 'No tips',
+    idle: 'No tips',
     rules: 'Tip rules',
   }
 )
@@ -42,7 +43,7 @@ export function focusTarget(paper: HTMLElement | null, target: string) {
     `[data-item="${CSS.escape(target)}"]`
   )
   if (!el) return
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
   const field =
     el.querySelector<HTMLElement>('.f[data-empty]') ??
     el.querySelector<HTMLElement>('.r-bullets .f, .f')
@@ -129,6 +130,7 @@ export function MarginNotes({
           <button
             type='button'
             className='e-note-ok'
+            aria-label={t.dismissThis}
             title={t.dismissThis}
             onClick={() => {
               highlight(n.target, false)
@@ -177,6 +179,7 @@ export function NotesList({
           <button
             type='button'
             className='e-note-ok'
+            aria-label={t.dismiss}
             title={t.dismiss}
             onClick={() => onDismiss(n.id)}
           >

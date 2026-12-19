@@ -308,6 +308,20 @@ describe('工具函数', () => {
     expect(joinWrapped('Led the', 'team')).toBe('Led the team')
     expect(joinWrapped('front-', 'end')).toBe('front-end')
   })
+  it('PDF 里的康熙部首（如 macOS PingFang SC）还原为标准汉字，不影响全角标点', () => {
+    const lines = itemsToLines([
+      [
+        { str: '⼯作经历', x: 45, y: 700, w: 40, h: 10 },
+        { str: '项⽬（⼀）', x: 45, y: 680, w: 50, h: 10 },
+        { str: '2023.07 – ⾄今', x: 45, y: 660, w: 60, h: 10 },
+      ],
+    ])
+    expect(lines.map((l) => l.text)).toEqual([
+      '工作经历',
+      '项目（一）',
+      '2023.07 – 至今',
+    ])
+  })
 })
 
 describe('Word', () => {

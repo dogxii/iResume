@@ -13,6 +13,7 @@ import { readLocalJSON, writeLocal } from '../store/local'
 import { useSnapshots } from '../store/store'
 import { Popover } from '../ui/Popover'
 import { stamp } from '../ui/time'
+import { scrollBehavior } from '../ui/useMedia'
 
 const M = defineMessages(
   {
@@ -108,7 +109,7 @@ export function useMarks(
     if (!bars.length) return
     stepAt.current = (stepAt.current + dir + bars.length) % bars.length
     const bar = bars[stepAt.current]
-    bar.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    bar.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
     bar.classList.remove('is-flash')
     void bar.offsetWidth
     bar.classList.add('is-flash')

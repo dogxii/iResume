@@ -4,14 +4,13 @@ import {
   FilePlus2,
   GitBranchPlus,
   Github,
-  Languages,
   MoreHorizontal,
   Palette,
   Target,
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { download, safeFilename } from '../editor/print'
 import { defineMessages, type Lang, setLang, useLang, useT } from '../i18n'
 import { importAny, toBundle } from '../migrate'
@@ -31,7 +30,7 @@ import {
 import { isPristine } from '../theme/normalize'
 import { PRESETS, presetBlurb, presetById, themeName } from '../theme/presets'
 import type { Theme } from '../theme/types'
-import { Button, Logo, MenuItem } from '../ui/controls'
+import { Button, IconButton, Logo, MenuItem } from '../ui/controls'
 import { Popover } from '../ui/Popover'
 import { ago } from '../ui/time'
 import { toast } from '../ui/toast'
@@ -41,36 +40,30 @@ import './home.css'
 
 const M = defineMessages(
   {
+    pageTitle: 'iResume',
     importFailed: (file: string, reason?: string) =>
       `「${file}」${reason ?? '无法导入'}`,
     imported: (n: number) => `已导入 ${n} 份简历`,
-    importedOne: '已导入，请核对一遍识别结果',
-    importedUnsorted: (n: number) => `已导入；有 ${n} 行放在「待整理」里`,
+    importedOne: '已导入',
+    importedUnsorted: (n: number) => `已导入；${n} 行待整理`,
     import: '导入',
     backupAll: '备份全部',
     backupFile: (date: string) => `iresume-备份-${date}.json`,
     switchLang: '切换到英文界面',
     otherLang: 'English',
-    heroTitle: '直接在纸上写简历。',
-    heroSub: '所见即所得 · 一页适配 · 写作建议 · 数据只存在你的浏览器里',
     incomingLabel: '收到的主题',
-    incomingKicker: '有人和你分享了一个主题',
+    incomingKicker: '分享的主题',
     incomingBody: (preset: string, tweaked: boolean) =>
-      `基于「${preset}」${tweaked ? '，调整过字体、颜色或间距' : ''}。保存后可以在任意简历的「主题」面板里使用。`,
+      `基于「${preset}」${tweaked ? '（已自定义）' : ''}`,
     savedTheme: (name: string) => `已保存主题「${name}」`,
     saveTheme: '保存到我的主题',
     useTheme: '用它新建简历',
     dismiss: '忽略',
     sampleName: (theme: string) => `示例 · ${theme}`,
     myResumes: '我的简历',
-    docCount: (n: number) => `${n} 份 · 自动保存在本地`,
     blank: '空白简历',
-    importExisting: '导入已有简历',
-    importFormats: 'PDF · Word · 文本',
+    importExisting: '导入简历',
     fromTheme: '从主题开始',
-    fromThemeHint: '示例内容本身就是一份「好简历」的写法参考',
-    footNote:
-      '简历数据保存在本机 IndexedDB，清理浏览器数据前请先「备份全部」。',
     more: '更多',
     duplicated: '已复制',
     duplicate: '复制一份',
@@ -81,39 +74,31 @@ const M = defineMessages(
     delete: '删除',
   },
   {
+    pageTitle: 'iResume',
     importFailed: (file: string, reason?: string) =>
       `“${file}”: ${reason ?? 'Couldn’t import'}`,
     imported: (n: number) => `Imported ${n} ${n === 1 ? 'resume' : 'resumes'}`,
-    importedOne: 'Imported — please review the result',
+    importedOne: 'Imported',
     importedUnsorted: (n: number) =>
-      `Imported; ${n} ${n === 1 ? 'line is' : 'lines are'} waiting in “To sort”`,
+      `Imported; ${n} ${n === 1 ? 'line' : 'lines'} in “To sort”`,
     import: 'Import',
     backupAll: 'Back up all',
     backupFile: (date: string) => `iresume-backup-${date}.json`,
     switchLang: 'Switch to Chinese',
     otherLang: '中文',
-    heroTitle: 'Write your resume right on the page.',
-    heroSub:
-      'What you see is what you get · Fits on one page · Writing tips · Your data never leaves your browser',
     incomingLabel: 'Shared theme',
-    incomingKicker: 'Someone shared a theme with you',
+    incomingKicker: 'Shared theme',
     incomingBody: (preset: string, tweaked: boolean) =>
-      `Based on “${preset}”${tweaked ? ', with custom fonts, colors or spacing' : ''}. Once saved, it’s available in the Theme panel of any resume.`,
+      `Based on “${preset}”${tweaked ? ' (customized)' : ''}`,
     savedTheme: (name: string) => `Saved theme “${name}”`,
     saveTheme: 'Save to my themes',
     useTheme: 'New resume with this theme',
     dismiss: 'Dismiss',
     sampleName: (theme: string) => `Sample · ${theme}`,
     myResumes: 'My resumes',
-    docCount: (n: number) =>
-      `${n} ${n === 1 ? 'resume' : 'resumes'} · Saved automatically on this device`,
     blank: 'Blank resume',
-    importExisting: 'Import a resume',
-    importFormats: 'PDF · Word · text',
-    fromTheme: 'Start from a theme',
-    fromThemeHint: 'Each sample doubles as a guide to writing a strong resume',
-    footNote:
-      'Resumes are stored in this browser’s IndexedDB. Use “Back up all” before clearing browser data.',
+    importExisting: 'Import resume',
+    fromTheme: 'Themes',
     more: 'More',
     duplicated: 'Duplicated',
     duplicate: 'Duplicate',
@@ -141,6 +126,9 @@ export function Home({
   const [importing, setImporting] = useState(false)
   const lang = useLang()
   const t = useT(M)
+  useEffect(() => {
+    document.title = t.pageTitle
+  }, [t.pageTitle])
   // 缩略图用与「新建」完全一致的示例文档（含英文的日期格式）
   const presets = useMemo(
     () =>
@@ -188,16 +176,17 @@ export function Home({
     <div className='h-app'>
       <header className='h-top'>
         <div className='h-brand'>
-          <Logo size={26} />
+          <Logo size={24} />
           <span>iResume</span>
         </div>
         <nav className='h-top-actions'>
           <SyncButton />
-          <Button onClick={() => setImporting(true)}>
-            <Upload size={15} /> <span className='h-label'>{t.import}</span>
-          </Button>
+          <IconButton label={t.import} onClick={() => setImporting(true)}>
+            <Upload size={17} />
+          </IconButton>
           {docs.length > 0 && (
-            <Button
+            <IconButton
+              label={t.backupAll}
               onClick={() =>
                 download(
                   t.backupFile(new Date().toISOString().slice(0, 10)),
@@ -205,18 +194,18 @@ export function Home({
                 )
               }
             >
-              <Download size={15} />{' '}
-              <span className='h-label'>{t.backupAll}</span>
-            </Button>
+              <Download size={17} />
+            </IconButton>
           )}
-          <Button
-            className='h-lang'
+          <span className='h-top-sep' aria-hidden />
+          <button
+            type='button'
+            className='u-btn is-ghost is-sm h-lang'
             title={t.switchLang}
             onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
           >
-            <Languages size={15} />
             <span lang={lang === 'zh' ? 'en' : 'zh-CN'}>{t.otherLang}</span>
-          </Button>
+          </button>
           <a
             className='u-icon-btn'
             href='https://github.com/dogxii/iresume'
@@ -246,16 +235,6 @@ export function Home({
       </header>
 
       <main className='h-main'>
-        {/* 老用户直接看到自己的简历，介绍只给第一次来的人 */}
-        {returning ? (
-          <div className='h-hero-gap' />
-        ) : (
-          <section className='h-hero'>
-            <h1>{t.heroTitle}</h1>
-            <p>{t.heroSub}</p>
-          </section>
-        )}
-
         {incoming && incomingPreview && (
           <section className='h-incoming' aria-label={t.incomingLabel}>
             <span className='h-thumb'>
@@ -310,8 +289,8 @@ export function Home({
 
         <section className='h-section'>
           <div className='h-section-head'>
-            <h2>{t.myResumes}</h2>
-            <span>{t.docCount(docs.length)}</span>
+            <h1>{t.myResumes}</h1>
+            <span className='h-count'>{docs.length}</span>
           </div>
           <div className='h-grid'>
             <button
@@ -320,11 +299,10 @@ export function Home({
               onClick={() => create(createDoc({ locale: lang }))}
             >
               <span className='h-thumb is-blank'>
-                <FilePlus2 size={26} strokeWidth={1.5} />
+                <FilePlus2 size={24} strokeWidth={1.4} />
                 <b>{t.blank}</b>
               </span>
             </button>
-            {/* 新用户：手里已有简历时，从导入开始比从零填写快得多 */}
             {!returning && (
               <button
                 type='button'
@@ -332,9 +310,8 @@ export function Home({
                 onClick={() => setImporting(true)}
               >
                 <span className='h-thumb is-blank'>
-                  <Upload size={26} strokeWidth={1.5} />
+                  <Upload size={24} strokeWidth={1.4} />
                   <b>{t.importExisting}</b>
-                  <small>{t.importFormats}</small>
                 </span>
               </button>
             )}
@@ -347,7 +324,6 @@ export function Home({
         <section className='h-section'>
           <div className='h-section-head'>
             <h2>{t.fromTheme}</h2>
-            <span>{t.fromThemeHint}</span>
           </div>
           <div className='h-grid is-themes'>
             {presets.map(({ meta, preview }) => {
@@ -357,6 +333,7 @@ export function Home({
                   key={theme.preset}
                   type='button'
                   className='h-card'
+                  title={presetBlurb(meta, lang)}
                   onClick={() =>
                     create(
                       createDoc({
@@ -375,7 +352,6 @@ export function Home({
                   </span>
                   <span className='h-card-meta'>
                     <strong>{themeName(theme, lang)}</strong>
-                    <span>{presetBlurb(meta, lang)}</span>
                   </span>
                 </button>
               )
@@ -384,8 +360,7 @@ export function Home({
         </section>
       </main>
       <footer className='h-foot'>
-        <span>iResume 3 · MIT</span>
-        <span>{t.footNote}</span>
+        <span>iResume · MIT</span>
       </footer>
     </div>
   )
@@ -434,6 +409,7 @@ function DocCard({ doc, onOpen }: { doc: ResumeDoc; onOpen(): void }) {
           type='button'
           className='u-icon-btn is-sm'
           aria-label={t.more}
+          aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
           <MoreHorizontal size={16} />

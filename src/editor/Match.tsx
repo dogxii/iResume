@@ -16,56 +16,47 @@ type Actions = ReturnType<typeof actions>
 const M = defineMessages(
   {
     missing: '缺失',
-    missingHint: '点击复制，写进真实做过的经历里',
+    missingHint: '点击复制',
     partial: '部分匹配',
-    partialHint: '意思接近，建议改用 JD 的原词',
+    partialHint: '相近词',
     covered: '已覆盖',
     coveredHint: '',
     copied: (text: string) => `已复制「${text}」`,
     noClipboard: '无法访问剪贴板',
-    derivedFrom: (name: string) => `定制版本 · 派生自「${name}」`,
+    derivedFrom: (name: string) => `派生自「${name}」`,
     deletedResume: '已删除的简历',
-    deriveHint: '投递前建议先派生一份定制版，原简历保持不动。',
+    deriveHint: '保留原简历，派生副本',
     derive: '派生定制版',
     company: '公司',
     companyPlaceholder: '如：星图科技',
     role: '岗位',
     rolePlaceholder: '如：高级前端工程师',
     jd: '岗位描述（JD）',
-    jdPlaceholder:
-      '把招聘页上的「岗位职责」和「任职要求」整段粘贴进来。只在本机分析，不会上传。',
-    coverage: (covered: number, total: number) =>
-      `关键词覆盖 · ${covered}/${total}`,
+    jdPlaceholder: '粘贴职位描述…',
+    coverage: (covered: number, total: number) => `覆盖 ${covered}/${total}`,
     copy: '复制',
-    footnote: '关键词只是线索，不是清单：只写你真正做过、面试时讲得清的内容。',
   },
   {
     missing: 'Missing',
-    missingHint:
-      'Click to copy, then work it into experience you actually have',
-    partial: 'Partial match',
-    partialHint: 'Close in meaning — consider using the JD’s exact wording',
+    missingHint: 'Click to copy',
+    partial: 'Partial',
+    partialHint: 'Similar',
     covered: 'Covered',
     coveredHint: '',
     copied: (text: string) => `Copied “${text}”`,
     noClipboard: 'Can’t access the clipboard',
-    derivedFrom: (name: string) => `Tailored version · based on “${name}”`,
+    derivedFrom: (name: string) => `Based on “${name}”`,
     deletedResume: 'a deleted resume',
-    deriveHint:
-      'Before applying, create a tailored copy so the original stays untouched.',
+    deriveHint: 'Keep original untouched',
     derive: 'Create tailored copy',
     company: 'Company',
     companyPlaceholder: 'e.g. Acme Inc.',
     role: 'Role',
     rolePlaceholder: 'e.g. Senior Frontend Engineer',
     jd: 'Job description',
-    jdPlaceholder:
-      'Paste the full responsibilities and requirements from the job posting. Analyzed locally — nothing is uploaded.',
-    coverage: (covered: number, total: number) =>
-      `Keyword coverage · ${covered}/${total}`,
+    jdPlaceholder: 'Paste job description…',
+    coverage: (covered: number, total: number) => `${covered}/${total} covered`,
     copy: 'Copy',
-    footnote:
-      'Keywords are hints, not a checklist: only include what you’ve really done and can speak to in an interview.',
   }
 )
 
@@ -200,7 +191,6 @@ export function MatchPanel({
               </div>
             )
           })}
-          <p className='e-hint'>{t.footnote}</p>
         </>
       )}
     </div>

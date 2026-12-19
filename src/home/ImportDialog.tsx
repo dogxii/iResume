@@ -13,17 +13,14 @@ const M = defineMessages(
     title: '导入简历',
     drop: '把文件拖到这里，或者',
     choose: '选择文件',
-    formats:
-      '支持 PDF、Word（.docx）、纯文本 / Markdown，以及 iResume 备份（.json）',
-    paste: '或者粘贴简历文字',
-    pastePh: '把简历全文粘贴到这里……',
+    formats: 'PDF · Word (.docx) · TXT / MD · JSON',
+    paste: '或粘贴简历文字',
+    pastePh: '粘贴简历全文…',
     parse: '识别',
-    reading: (name: string) => `正在读取「${name}」……`,
-    local: '文件只在你的浏览器里解析，不会上传到任何地方。',
+    reading: (name: string) => `正在读取「${name}」…`,
+    local: '仅在本地解析',
     found: (s: number, i: number) => `识别出 ${s} 个区块、${i} 个条目`,
-    unsorted: (n: number) =>
-      `有 ${n} 行没有认出位置，放在最后的「待整理」区块里，打开后可以逐条移动或删除。`,
-    check: '自动识别难免有误，创建后请核对一遍：尤其是日期、职位与公司的位置。',
+    unsorted: (n: number) => `${n} 行未归类，已放入「待整理」。`,
     items: (n: number) => `${n} 条`,
     back: '重新选择',
     create: '创建简历',
@@ -37,19 +34,16 @@ const M = defineMessages(
     title: 'Import a resume',
     drop: 'Drop a file here, or',
     choose: 'choose a file',
-    formats:
-      'PDF, Word (.docx), plain text / Markdown, and iResume backups (.json)',
-    paste: 'Or paste the text of your resume',
-    pastePh: 'Paste your resume here…',
+    formats: 'PDF · Word (.docx) · TXT / MD · JSON',
+    paste: 'Or paste resume text',
+    pastePh: 'Paste resume text…',
     parse: 'Read it',
     reading: (name: string) => `Reading “${name}”…`,
-    local: 'Files are parsed in your browser and never uploaded.',
+    local: 'Parsed locally',
     found: (s: number, i: number) =>
       `Found ${s} ${s === 1 ? 'section' : 'sections'} and ${i} ${i === 1 ? 'entry' : 'entries'}`,
     unsorted: (n: number) =>
-      `${n} ${n === 1 ? 'line' : 'lines'} couldn’t be placed and went into a “To sort” section at the end — move or delete them after opening.`,
-    check:
-      'Automatic parsing isn’t perfect. Please review the result, especially dates, titles and companies.',
+      `${n} ${n === 1 ? 'line' : 'lines'} placed in “To sort”.`,
     items: (n: number) => `${n}`,
     back: 'Choose another',
     create: 'Create resume',
@@ -285,7 +279,6 @@ function Preview({
           {stats.unsorted > 0 && (
             <p className='h-import-warn'>{t.unsorted(stats.unsorted)}</p>
           )}
-          <p className='h-import-note'>{t.check}</p>
         </div>
       </div>
       <div className='h-import-foot'>

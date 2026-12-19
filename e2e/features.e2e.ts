@@ -59,10 +59,32 @@ test('主题分享链接', async ({ page, browser }) => {
 
   const other = await browser.newPage()
   await other.goto(link)
-  await expect(other.getByText('有人和你分享了一个主题')).toBeVisible()
+  await expect(other.getByText('分享的主题')).toBeVisible()
   await other.getByRole('button', { name: '保存到我的主题' }).click()
   await expect(other.getByText(/已保存主题/)).toBeVisible()
   await other.close()
+})
+
+test('另存为我的主题使用应用内对话框，且 Esc 不退出设计模式', async ({
+  page,
+}) => {
+  await openHome(page)
+  await page.locator('.h-card-name').first().click()
+  await page.getByRole('button', { name: '设计', exact: true }).click()
+  await page.getByRole('button', { name: '另存为' }).click()
+  const dialog = page.getByRole('dialog', { name: '另存为我的主题' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('aside.e-design')).toBeVisible()
+
+  await page.getByRole('button', { name: '另存为' }).click()
+  await dialog.locator('input').fill('我的定制主题')
+  await dialog.getByRole('button', { name: '保存' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(
+    page.locator('.e-gallery-item.is-saved', { hasText: '我的定制主题' })
+  ).toBeVisible()
 })
 
 test('批注栏：可以收起并记住；规则可以关掉，设置对所有简历生效', async ({
@@ -85,6 +107,7 @@ test('批注栏：可以收起并记住；规则可以关掉，设置对所有�
   await page.keyboard.press('Escape')
 
   // 收起后边上仍显示数量；刷新后保持收起
+  await expect(page.locator('.e-save')).toHaveText('已保存')
   await page.keyboard.press('ControlOrMeta+/')
   await expect(page.locator('.e-notes')).toHaveCount(0)
   const tab = page.getByRole('button', { name: /^展开建议/ })

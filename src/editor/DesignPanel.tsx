@@ -7,6 +7,7 @@ import {
   Sparkles,
   Type,
 } from 'lucide-react'
+import { type KeyboardEvent, useRef } from 'react'
 import { defineMessages, useT } from '../i18n'
 import type { ResumeDoc } from '../model/types'
 import type { Theme } from '../theme/types'
@@ -33,8 +34,6 @@ const M = defineMessages(
     write: '写作',
     mode: '写作或设计',
     modeHint: `切换写作 / 设计（${hotkey('E')}）`,
-    hint: '点纸面或按 Esc 回到写作',
-    hintTheme: '停在主题上先看效果，点击才换上；Esc 回到写作',
   },
   {
     label: 'Design',
@@ -46,8 +45,6 @@ const M = defineMessages(
     write: 'Write',
     mode: 'Write or design',
     modeHint: `Switch between writing and design (${hotkey('E')})`,
-    hint: 'Click the page or press Esc to go back to writing',
-    hintTheme: 'Hover to preview, click to apply; Esc to go back',
   }
 )
 
@@ -130,19 +127,38 @@ export function DesignPanel({
   onPreview(theme: Theme | null): void
 }) {
   const t = useT(M)
+  const tabs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const onTabKey = (e: KeyboardEvent, index: number) => {
+    let next = -1
+    if (e.key === 'ArrowRight') next = (index + 1) % DESIGN_TABS.length
+    else if (e.key === 'ArrowLeft')
+      next = (index - 1 + DESIGN_TABS.length) % DESIGN_TABS.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = DESIGN_TABS.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    const id = DESIGN_TABS[next].id
+    onTab(id)
+    tabs.current[id]?.focus()
+  }
   return (
     <aside className='e-design' aria-label={t.label}>
       <div className='e-design-tabs' role='tablist' aria-label={t.label}>
-        {DESIGN_TABS.map(({ id, Icon }) => (
+        {DESIGN_TABS.map(({ id, Icon }, index) => (
           <button
             key={id}
+            ref={(el) => {
+              tabs.current[id] = el
+            }}
             type='button'
             role='tab'
             id={`e-design-tab-${id}`}
             aria-selected={tab === id}
             aria-controls='e-design-body'
+            tabIndex={tab === id ? 0 : -1}
             className={tab === id ? 'is-on' : ''}
             onClick={() => onTab(id)}
+            onKeyDown={(e) => onTabKey(e, index)}
           >
             <Icon size={15} />
             <span>{t[id]}</span>
@@ -157,7 +173,6 @@ export function DesignPanel({
       >
         <DesignBody tab={tab} doc={doc} a={a} onPreview={onPreview} />
       </div>
-      <p className='e-design-hint'>{tab === 'theme' ? t.hintTheme : t.hint}</p>
     </aside>
   )
 }

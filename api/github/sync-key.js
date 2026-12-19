@@ -11,6 +11,7 @@ const readBearerToken = (request) => {
 const toBase64 = (value) => Buffer.from(value).toString('base64')
 
 export default async function handler(request, response) {
+  response.setHeader('Cache-Control', 'no-store')
   if (request.method !== 'POST') {
     response.setHeader('Allow', 'POST')
     response.status(405).json({ message: 'Method not allowed' })
@@ -36,7 +37,7 @@ export default async function handler(request, response) {
       'X-GitHub-Api-Version': GITHUB_API_VERSION,
     },
   })
-  const user = await userResponse.json()
+  const user = await userResponse.json().catch(() => ({}))
 
   if (!userResponse.ok || !user.id || !user.login) {
     response.status(401).json({ message: 'Unable to verify GitHub account' })

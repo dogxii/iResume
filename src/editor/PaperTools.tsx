@@ -69,6 +69,7 @@ const M = defineMessages(
     photo: '照片',
     changePhoto: '更换照片',
     removePhoto: '移除照片',
+    photoFailed: '无法读取这张图片，请换一张再试',
     addLabel: '添加',
     removeLabel: '移除',
     emptyContact: (label: string) => `（空的${label}）`,
@@ -108,6 +109,7 @@ const M = defineMessages(
     photo: 'Photo',
     changePhoto: 'Change photo',
     removePhoto: 'Remove photo',
+    photoFailed: 'Couldn’t read that image — try another one',
     addLabel: 'Add',
     removeLabel: 'Remove',
     emptyContact: (label: string) => `(${label}, empty)`,
@@ -144,6 +146,7 @@ function SectionTools({
     <div className='e-sec-tools' onMouseDown={keep} contentEditable={false}>
       <button
         type='button'
+        aria-label={t.add(section.layout === 'rows')}
         title={t.add(section.layout === 'rows')}
         onClick={() => a.addItem(section.id)}
       >
@@ -152,7 +155,10 @@ function SectionTools({
       <button
         ref={more}
         type='button'
+        aria-label={t.more}
         title={t.more}
+        aria-haspopup='menu'
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
         <MoreHorizontal size={14} />
@@ -297,6 +303,7 @@ function ItemTools({
       )}
       <button
         type='button'
+        aria-label={t.insertBelow}
         title={t.insertBelow}
         onClick={() => a.addItem(section.id, index + 1)}
       >
@@ -305,6 +312,7 @@ function ItemTools({
       <button
         ref={more}
         type='button'
+        aria-label={t.itemMenu}
         title={t.itemMenu}
         aria-haspopup='menu'
         aria-expanded={open}
@@ -440,7 +448,12 @@ function HeaderTools({ doc, a }: { doc: ResumeDoc; a: Actions }) {
   const empty = doc.profile.contacts.filter((c) => !c.value.trim())
   return (
     <div className='e-head-tools' onMouseDown={keep} contentEditable={false}>
-      <button ref={btn} type='button' onClick={() => setOpen((v) => !v)}>
+      <button
+        ref={btn}
+        type='button'
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
         <AtSign size={13} /> {t.contacts}
       </button>
       <button type='button' onClick={() => file.current?.click()}>
@@ -449,6 +462,7 @@ function HeaderTools({ doc, a }: { doc: ResumeDoc; a: Actions }) {
       {doc.profile.photo && (
         <button
           type='button'
+          aria-label={t.removePhoto}
           title={t.removePhoto}
           onClick={() => a.setPhoto('')}
         >
@@ -463,7 +477,12 @@ function HeaderTools({ doc, a }: { doc: ResumeDoc; a: Actions }) {
         onChange={async (e) => {
           const f = e.currentTarget.files?.[0]
           e.currentTarget.value = ''
-          if (f) a.setPhoto(await downscale(f))
+          if (!f) return
+          try {
+            a.setPhoto(await downscale(f))
+          } catch {
+            toast(t.photoFailed)
+          }
         }}
       />
       <Popover
@@ -508,12 +527,18 @@ function HeaderTools({ doc, a }: { doc: ResumeDoc; a: Actions }) {
 /** 照片压缩到 600px 以内的 JPEG data URL，避免撑大本地数据库 */
 async function downscale(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.86)
+  try {
+    const scale = Math.min(1, 600 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas
+      .getContext('2d')
+      ?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.86)
+  } finally {
+    bitmap.close()
+  }
 }
 
 export const sectionLabel = (s: Section, lang: Locale) =>

@@ -32,8 +32,7 @@ const M = defineMessages(
     needsKey: '待设置口令',
     error: '同步出错',
     introTitle: '端到端加密同步',
-    intro:
-      '简历加密后存进你自己 GitHub 账号下的私密 Gist。密钥由你的同步口令在本机生成，GitHub 和 iResume 都无法读取内容。',
+    intro: '加密存进你的 GitHub 私密 Gist，密钥仅保留在本机。',
     signIn: '使用 GitHub 登录',
     tokenOr: '或使用只勾选了 ',
     tokenUse: '使用只勾选了 ',
@@ -49,7 +48,7 @@ const M = defineMessages(
     legacyImport: '导入为新简历',
     joinHint: '云端已有同步数据。输入你在其他设备上设置的同步口令：',
     createHint:
-      '设置一个同步口令。其他设备加入时需要输入它；忘记口令将无法解密云端数据（本机数据不受影响）。',
+      '设置同步口令。其他设备加入时需要输入；忘记将无法解密云端数据。',
     passPlaceholder: '同步口令（至少 8 位）',
     confirmPlaceholder: '再输入一次',
     tooShort: '口令至少 8 位',
@@ -57,7 +56,7 @@ const M = defineMessages(
     unlock: '解锁并同步',
     start: '设置口令并开始同步',
     syncNow: '立即同步',
-    note: '修改后约 15 秒自动同步。两台设备改了同一份简历时保留较新的版本，另一版存进「历史版本」。',
+    note: '修改后自动同步；冲突版本自动保留在历史版本中。',
     viewGist: '查看 Gist',
   },
   {
@@ -68,8 +67,7 @@ const M = defineMessages(
     needsKey: 'Set passphrase',
     error: 'Sync error',
     introTitle: 'End-to-end encrypted sync',
-    intro:
-      'Resumes are encrypted and stored in a secret Gist under your own GitHub account. The key is derived on this device from your sync passphrase — neither GitHub nor iResume can read your data.',
+    intro: 'Encrypted in your private GitHub Gist. Key stays on this device.',
     signIn: 'Sign in with GitHub',
     tokenOr: 'Or use a ',
     tokenUse: 'Use a ',
@@ -86,7 +84,7 @@ const M = defineMessages(
     joinHint:
       'Sync data already exists. Enter the passphrase you set on your other device:',
     createHint:
-      'Set a sync passphrase. Other devices need it to join. If you forget it, the cloud copy can’t be decrypted (data on this device is unaffected).',
+      'Set a sync passphrase. Other devices need it to join; if forgotten, cloud data can’t be decrypted.',
     passPlaceholder: 'Sync passphrase (8+ characters)',
     confirmPlaceholder: 'Enter it again',
     tooShort: 'At least 8 characters',
@@ -94,7 +92,7 @@ const M = defineMessages(
     unlock: 'Unlock and sync',
     start: 'Set passphrase and start syncing',
     syncNow: 'Sync now',
-    note: 'Changes sync automatically after about 15 seconds. If two devices edit the same resume, the newer version wins and the other is kept in Version history.',
+    note: 'Auto-syncs on change. Conflicts are saved to Version history.',
     viewGist: 'View Gist',
   }
 )
@@ -107,11 +105,11 @@ export function SyncButton() {
   const [open, setOpen] = useState(false)
   const icon =
     s.phase === 'busy' ? (
-      <Loader2 size={15} className='u-spin' />
+      <Loader2 size={17} className='u-spin' />
     ) : s.phase === 'ready' ? (
-      <Cloud size={15} />
+      <Cloud size={17} />
     ) : (
-      <CloudOff size={15} />
+      <CloudOff size={17} />
     )
   const label =
     s.phase === 'ready'
@@ -130,11 +128,13 @@ export function SyncButton() {
       <button
         ref={ref}
         type='button'
-        className={`u-btn is-ghost is-md h-sync-btn is-${s.phase} ${s.messageKind === 'error' ? 'is-warn' : ''}`}
+        className={`u-icon-btn h-sync-btn is-${s.phase} ${s.messageKind === 'error' ? 'is-warn' : ''}`}
+        aria-label={label}
+        title={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        {icon} <span className='h-label'>{label}</span>
+        {icon}
       </button>
       <Popover
         anchor={ref.current}
@@ -206,7 +206,11 @@ function SyncPanel() {
               placeholder='ghp_…'
               onChange={(e) => setToken(e.currentTarget.value)}
             />
-            <Button size='sm' type='submit' disabled={busy || !token.trim()}>
+            <Button
+              variant='soft'
+              type='submit'
+              disabled={busy || !token.trim()}
+            >
               {t.connect}
             </Button>
           </div>

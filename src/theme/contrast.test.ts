@@ -27,4 +27,16 @@ describe('颜色对比度（WCAG AA 4.5:1）', () => {
       }
     }
   )
+  it('界面层语义文字颜色在浅底上满足 AA 对比度', () => {
+    // 与 src/app/app.css 的 :root token 保持一致
+    expect(contrast('#4a4a52', '#f7f7f8')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#66666e', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#66666e', '#f7f7f8')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#b45309', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#b45309', '#fff7e8')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#15803d', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#15803d', '#eef9f1')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#b91c1c', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#b91c1c', '#fceeee')).toBeGreaterThanOrEqual(4.5)
+  })
 })
