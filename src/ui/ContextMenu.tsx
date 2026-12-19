@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -29,7 +30,11 @@ export function ContextMenu({
   const ref = useRef<HTMLDivElement>(null)
   const opener = useRef(document.activeElement as HTMLElement | null)
   const restore = useRef(false)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [pos, setPos] = useState<{
+    left: number
+    top: number
+    origin: string
+  } | null>(null)
   const items = () => [
     ...(ref.current?.querySelectorAll<HTMLElement>(
       '[role^=menuitem]:not(:disabled)'
@@ -39,10 +44,11 @@ export function ContextMenu({
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    setPos({
-      left: Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8)),
-      top: Math.max(8, Math.min(at.y, innerHeight - el.offsetHeight - 8)),
-    })
+    const left = Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8))
+    const top = Math.max(8, Math.min(at.y, innerHeight - el.offsetHeight - 8))
+    const ox = Math.max(0, Math.min(el.offsetWidth, at.x - left))
+    const oy = Math.max(0, Math.min(el.offsetHeight, at.y - top))
+    setPos({ left, top, origin: `${Math.round(ox)}px ${Math.round(oy)}px` })
     items()[0]?.focus({ preventScroll: true })
   }, [at])
 
@@ -94,12 +100,22 @@ export function ContextMenu({
     }
   }
 
+  const style: CSSProperties = pos
+    ? ({
+        left: pos.left,
+        top: pos.top,
+        transformOrigin: pos.origin,
+        '--pop-x': '0px',
+        '--pop-y': '-2px',
+      } as CSSProperties)
+    : { left: -9999, top: -9999 }
+
   return createPortal(
     <section
       ref={ref}
       aria-label={label}
       className='u-pop u-ctx'
-      style={pos ?? { left: -9999, top: -9999 }}
+      style={style}
       onKeyDown={onKeyDown}
       onClickCapture={() => {
         restore.current = true

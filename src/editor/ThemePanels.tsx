@@ -7,7 +7,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { type CSSProperties, useRef } from 'react'
+import { type CSSProperties, useRef, useState } from 'react'
 import { defineMessages, useLang, useT } from '../i18n'
 import type { DateStyle } from '../model/dates'
 import type { ResumeDoc } from '../model/types'
@@ -30,6 +30,7 @@ import {
 import { themeLink } from '../theme/share'
 import type { Theme } from '../theme/types'
 import { Button, Segmented, Slider, Toggle } from '../ui/controls'
+import { Dialog } from '../ui/Dialog'
 import { toast } from '../ui/toast'
 import type { Actions } from './actions'
 import { download, safeFilename } from './print'
@@ -42,6 +43,9 @@ const M = defineMessages(
     customized: ' · 已自定义',
     reset: '恢复',
     namePrompt: '给这个主题起个名字',
+    saveAsTitle: '另存为我的主题',
+    save: '保存',
+    cancel: '取消',
     copyName: (name: string) => `${name} 改`,
     myTheme: '我的主题',
     saved: (name: string) => `已保存主题「${name}」`,
@@ -78,7 +82,7 @@ const M = defineMessages(
     headingBar: '色条',
     headingBand: '底色',
     none: '无',
-    caps: '标题大写 + 字距（英文简历常用）',
+    caps: '标题大写',
     datePos: '日期位置',
     dateRight: '右侧',
     dateBelow: '标题下',
@@ -111,7 +115,6 @@ const M = defineMessages(
     muted: '次要文字',
     rule: '线条',
     asideColor: '侧栏 / 底色',
-    colorHint: '克制一点更专业：整份简历只用一种强调色，正文保持深灰或黑色。',
 
     margin: '页边距',
     sectionSpace: '区块间距',
@@ -127,6 +130,9 @@ const M = defineMessages(
     customized: ' · Customized',
     reset: 'Reset',
     namePrompt: 'Name this theme',
+    saveAsTitle: 'Save to my themes',
+    save: 'Save',
+    cancel: 'Cancel',
     copyName: (name: string) => `${name} (edited)`,
     myTheme: 'My theme',
     saved: (name: string) => `Saved theme “${name}”`,
@@ -164,7 +170,7 @@ const M = defineMessages(
     headingBar: 'Bar',
     headingBand: 'Band',
     none: 'None',
-    caps: 'All-caps headings with letter spacing (common in English resumes)',
+    caps: 'Uppercase headings',
     datePos: 'Dates',
     dateRight: 'Right',
     dateBelow: 'Below title',
@@ -197,8 +203,6 @@ const M = defineMessages(
     muted: 'Secondary text',
     rule: 'Rules',
     asideColor: 'Sidebar / fill',
-    colorHint:
-      'Restraint looks more professional: use a single accent color and keep body text dark gray or black.',
 
     margin: 'Margins',
     sectionSpace: 'Section spacing',
@@ -256,9 +260,15 @@ export function ThemeGallery({
   const lang = useLang()
   const saved = useApp((s) => s.themes)
   const file = useRef<HTMLInputElement>(null)
+  const [saving, setSaving] = useState(false)
+  const [draftName, setDraftName] = useState('')
   const pristine = isPristine(doc.theme)
   const current = doc.theme.preset
   const currentPreset = presetById(current)
+  const openSaveDialog = () => {
+    setDraftName(pristine ? t.copyName(themeName(doc.theme, lang)) : t.myTheme)
+    setSaving(true)
+  }
   return (
     <div className='e-panel is-gallery'>
       <div className='e-gallery'>
@@ -270,6 +280,7 @@ export function ThemeGallery({
             <button
               key={theme.preset}
               type='button'
+              aria-pressed={on}
               className={`e-gallery-item ${on ? 'is-on' : ''}`}
               {...pick(next)}
               title={presetBlurb(meta, lang)}
@@ -296,6 +307,7 @@ export function ThemeGallery({
               <button
                 type='button'
                 className='e-gallery-del'
+                aria-label={t.deleteTheme}
                 title={t.deleteTheme}
                 onClick={() => saveThemes(saved.filter((_, i) => i !== index))}
               >
@@ -324,18 +336,7 @@ export function ThemeGallery({
             <RotateCcw size={14} /> {t.reset}
           </Button>
         )}
-        <Button
-          size='sm'
-          onClick={() => {
-            const name = window.prompt(
-              t.namePrompt,
-              pristine ? t.copyName(themeName(doc.theme, lang)) : t.myTheme
-            )
-            if (!name) return
-            saveThemes([...saved, { ...structuredClone(doc.theme), name }])
-            toast(t.saved(name))
-          }}
-        >
+        <Button size='sm' onClick={openSaveDialog}>
           <Save size={14} /> {t.saveAs}
         </Button>
         <Button
@@ -399,6 +400,48 @@ export function ThemeGallery({
           }}
         />
       </div>
+      {saving && (
+        <Dialog
+          open
+          onClose={() => setSaving(false)}
+          title={t.saveAsTitle}
+          className='is-sm'
+        >
+          <form
+            className='u-dialog-form'
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = draftName.trim()
+              if (!name) return
+              saveThemes([...saved, { ...structuredClone(doc.theme), name }])
+              setSaving(false)
+              toast(t.saved(name))
+            }}
+          >
+            <label className='u-field'>
+              <span className='u-field-label'>{t.namePrompt}</span>
+              <input
+                className='u-input'
+                value={draftName}
+                maxLength={40}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setDraftName(e.currentTarget.value)}
+              />
+            </label>
+            <div className='u-dialog-actions'>
+              <Button onClick={() => setSaving(false)}>{t.cancel}</Button>
+              <Button
+                variant='primary'
+                type='submit'
+                disabled={!draftName.trim()}
+              >
+                {t.save}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </div>
   )
 }
@@ -434,6 +477,7 @@ export function LayoutPanel({ doc, a }: P) {
               <button
                 key={s.id}
                 type='button'
+                aria-pressed={t.aside.includes(s.kind)}
                 className={t.aside.includes(s.kind) ? 'is-on' : ''}
                 onClick={() =>
                   set((x) => {
@@ -609,6 +653,7 @@ export function TypePanel({ doc, a }: P) {
         <button
           key={f}
           type='button'
+          aria-pressed={t.font[which] === f}
           className={t.font[which] === f ? 'is-on' : ''}
           style={{ fontFamily: FONT_STACKS[f] } as CSSProperties}
           onClick={() =>
@@ -697,6 +742,7 @@ export function ColorPanel({ doc, a }: P) {
               type='button'
               style={{ background: c }}
               aria-label={c}
+              aria-pressed={t.color.accent === c}
               className={t.color.accent === c ? 'is-on' : ''}
               onClick={() =>
                 set((x) => {
@@ -707,9 +753,13 @@ export function ColorPanel({ doc, a }: P) {
               {t.color.accent === c && <Check size={13} />}
             </button>
           ))}
-          <label className='e-swatch-custom' title={m.customColor}>
+          <label
+            className={`e-swatch-custom ${ACCENTS.includes(t.color.accent) ? '' : 'is-on'}`}
+            title={m.customColor}
+          >
             <input
               type='color'
+              aria-label={m.customColor}
               value={t.color.accent}
               onChange={(e) => {
                 const v = e.currentTarget.value
@@ -734,6 +784,7 @@ export function ColorPanel({ doc, a }: P) {
             <button
               key={key}
               type='button'
+              aria-pressed={t.color[key]}
               className={t.color[key] ? 'is-on' : ''}
               onClick={() =>
                 set((x) => {
@@ -770,7 +821,6 @@ export function ColorPanel({ doc, a }: P) {
           </label>
         ))}
       </div>
-      <p className='e-hint'>{m.colorHint}</p>
     </div>
   )
 }

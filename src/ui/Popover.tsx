@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -20,6 +21,14 @@ interface Props {
   title?: string
 }
 
+interface Placed {
+  left: number
+  top: number
+  origin: string
+  dx: number
+  dy: number
+}
+
 /** 锚定弹层；窄屏自动变为底部抽屉。点击外部或按 Esc 关闭。 */
 export function Popover({
   anchor,
@@ -33,7 +42,7 @@ export function Popover({
 }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const mobile = useMedia('(max-width: 700px)')
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [pos, setPos] = useState<Placed | null>(null)
 
   useLayoutEffect(() => {
     if (!open || mobile || !anchor || !ref.current) return
@@ -47,7 +56,13 @@ export function Popover({
       if (placement === 'right') {
         // 贴着锚点右侧，尽量与锚点顶部对齐，放不下时向上移
         const left = Math.min(a.right + 8, window.innerWidth - w - 8)
-        setPos({ left, top: Math.max(8, Math.min(a.top - 6, maxTop)) })
+        setPos({
+          left,
+          top: Math.max(8, Math.min(a.top - 6, maxTop)),
+          origin: 'left top',
+          dx: -4,
+          dy: 0,
+        })
         return
       }
       let left =
@@ -60,9 +75,27 @@ export function Popover({
       const below = a.bottom + 8
       const above = a.top - h - 8
       let top = placement === 'top' ? above : below
-      if (top < 8) top = below
-      if (top > maxTop) top = above >= 8 ? above : Math.max(8, maxTop)
-      setPos({ left, top })
+      let isAbove = placement === 'top'
+      if (top < 8) {
+        top = below
+        isAbove = false
+      }
+      if (top > maxTop) {
+        if (above >= 8) {
+          top = above
+          isAbove = true
+        } else {
+          top = Math.max(8, maxTop)
+        }
+      }
+      const ax = Math.max(0, Math.min(w, a.left + a.width / 2 - left))
+      setPos({
+        left,
+        top,
+        origin: `${Math.round(ax)}px ${isAbove ? '100%' : '0%'}`,
+        dx: 0,
+        dy: isAbove ? 4 : -4,
+      })
     }
     place()
     const ro = new ResizeObserver(place)
@@ -81,7 +114,14 @@ export function Popover({
       if (ref.current?.contains(t) || anchor?.contains(t)) return
       onClose()
     }
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const inside = ref.current?.contains(document.activeElement)
+      onClose()
+      if (inside && anchor?.isConnected) {
+        requestAnimationFrame(() => anchor.focus({ preventScroll: true }))
+      }
+    }
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('keydown', key)
     return () => {
@@ -103,14 +143,21 @@ export function Popover({
       document.body
     )
   }
+  const style: CSSProperties = pos
+    ? ({
+        left: pos.left,
+        top: pos.top,
+        transformOrigin: pos.origin,
+        '--pop-x': `${pos.dx}px`,
+        '--pop-y': `${pos.dy}px`,
+      } as CSSProperties)
+    : { left: -9999, top: -9999 }
   return createPortal(
     <div
       ref={ref}
       role='dialog'
       className={`u-pop ${className ?? ''}`}
-      style={
-        pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }
-      }
+      style={style}
     >
       {children}
     </div>,

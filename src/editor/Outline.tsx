@@ -147,6 +147,7 @@ export function AddSection({
         ref={ref}
         type='button'
         className='e-add-section'
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
         <Plus size={14} /> {compact ? t.sectionShort : t.addSection}

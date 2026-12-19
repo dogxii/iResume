@@ -1,4 +1,9 @@
-import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  ComponentProps,
+  CSSProperties,
+  ReactNode,
+} from 'react'
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'ghost' | 'soft'
@@ -85,6 +90,10 @@ export function Slider({
   format?(v: number): string
   onChange(v: number): void
 }) {
+  const pct =
+    max > min
+      ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100))
+      : 0
   return (
     <label className='u-slider'>
       <span className='u-slider-head'>
@@ -97,6 +106,7 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        style={{ '--pct': `${pct}%` } as CSSProperties}
         onChange={(e) => onChange(Number(e.currentTarget.value))}
       />
     </label>
@@ -169,17 +179,52 @@ export function MenuItem({
 
 export function Logo({ size = 24 }: { size?: number }) {
   return (
-    <span
+    <svg
       className='u-logo'
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.54,
-        borderRadius: size * 0.29,
-      }}
+      width={size}
+      height={size}
+      viewBox='0 0 32 32'
+      fill='none'
       aria-hidden
     >
-      i
-    </span>
+      <rect x='4' y='2' width='24' height='28' rx='3' fill='var(--brand)' />
+      <rect x='8' y='7' width='10' height='2' rx='1' fill='#fff' />
+      <rect
+        x='8'
+        y='12'
+        width='16'
+        height='1.5'
+        rx='0.75'
+        fill='#fff'
+        opacity='0.72'
+      />
+      <rect
+        x='8'
+        y='16'
+        width='16'
+        height='1.5'
+        rx='0.75'
+        fill='#fff'
+        opacity='0.72'
+      />
+      <rect
+        x='8'
+        y='20'
+        width='12'
+        height='1.5'
+        rx='0.75'
+        fill='#fff'
+        opacity='0.72'
+      />
+      <rect
+        x='8'
+        y='24'
+        width='14'
+        height='1.5'
+        rx='0.75'
+        fill='#fff'
+        opacity='0.72'
+      />
+    </svg>
   )
 }

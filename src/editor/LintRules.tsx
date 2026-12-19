@@ -22,11 +22,9 @@ const M = defineMessages(
     maxBullets: '每段经历最多',
     maxBulletsN: (n: number) => `${n} 条要点`,
     pages: '目标页数',
-    pagesHint: '超过目标页数时，底部的页数会变红并提供压缩',
     one: '一页',
     two: '两页',
     reset: '恢复推荐设置',
-    note: '设置对所有简历生效，只存在这台设备上。',
   },
   {
     title: 'Tip rules',
@@ -37,12 +35,9 @@ const M = defineMessages(
     maxBullets: 'Bullets per role',
     maxBulletsN: (n: number) => `up to ${n}`,
     pages: 'Target length',
-    pagesHint:
-      'Past the target, the page count turns red and offers to compress',
     one: 'One page',
     two: 'Two pages',
     reset: 'Restore recommended',
-    note: 'Applies to every resume and stays on this device.',
   }
 )
 
@@ -104,7 +99,6 @@ export function LintRules({ locale }: { locale: Locale }) {
           ]}
           onChange={(v) => set({ pages: v === '2' ? 2 : 1 })}
         />
-        <p className='e-rules-hint'>{t.pagesHint}</p>
       </div>
       <div className='e-rules-group'>
         <div className='u-field-label'>{t.rules}</div>
@@ -145,7 +139,6 @@ export function LintRules({ locale }: { locale: Locale }) {
         />
       </div>
       <div className='e-rules-foot'>
-        <span>{t.note}</span>
         <Button
           size='sm'
           disabled={isRecommended(s)}

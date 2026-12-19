@@ -17,25 +17,24 @@ import { download, safeFilename } from './print'
 
 const M = defineMessages(
   {
-    pdfHint: '在打印对话框中选择「存储为 PDF」，文字可选中、可被 ATS 解析',
+    pdfHint: '打印存储为 PDF，文字可选中',
     jsonTitle: 'iResume 文件（JSON）',
-    jsonHint: '完整备份内容与主题，可在任何设备导入',
+    jsonHint: '完整备份内容与主题',
     copyTitle: '复制纯文本',
-    copyHint: '粘贴到网申系统的「简历正文」文本框',
-    copied: '纯文本已复制，可直接粘贴到网申表单',
-    mdHint: '保留粗体与链接，适合邮件正文或个人主页',
-    jsonResumeHint: '通用开放格式，可在其他简历工具中使用',
+    copyHint: '适合粘贴到网申表单',
+    copied: '纯文本已复制',
+    mdHint: '保留粗体与链接',
+    jsonResumeHint: 'JSON Resume 通用格式',
   },
   {
-    pdfHint:
-      'Choose “Save as PDF” in the print dialog — text stays selectable and ATS-readable',
+    pdfHint: 'Save as PDF via print, text stays selectable',
     jsonTitle: 'iResume file (JSON)',
-    jsonHint: 'Full backup of content and theme, importable on any device',
+    jsonHint: 'Full backup of content and theme',
     copyTitle: 'Copy plain text',
-    copyHint: 'Paste into the resume text box of online applications',
-    copied: 'Plain text copied — ready to paste into application forms',
-    mdHint: 'Keeps bold and links — good for emails or a personal site',
-    jsonResumeHint: 'Open standard format, usable in other resume tools',
+    copyHint: 'Ready to paste into application forms',
+    copied: 'Plain text copied',
+    mdHint: 'Keeps bold and links',
+    jsonResumeHint: 'Open JSON Resume format',
   }
 )
 

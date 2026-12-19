@@ -18,9 +18,9 @@ interface Raw {
 const BULLET_GLYPH = new RegExp(`^[${GLYPHS}]$`)
 const LEADING_GLYPH = new RegExp(`^[${GLYPHS}]`)
 
-// 部分中文字体在 PDF 中使用康熙部首编码，如「⼯作经历」。
+// 部分中文字体（如 macOS PingFang SC）在 PDF 中使用康熙部首 / 兼容表意文字编码，如「⼯作经历」。
 // 只还原这些字形，保留全角标点、带圈数字和技术名称的原文。
-const CJK_RADICALS = /[\u2f00-\u2fd5]/g
+const CJK_RADICALS = /[\u2E80-\u2FDF\uF900-\uFAFF]/g
 
 /**
  * 把一页页的文字项还原成行。

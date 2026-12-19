@@ -306,7 +306,8 @@ export function addDocs(docs: ResumeDoc[]): ResumeDoc[] {
   set({
     docs: { ...state.docs, ...Object.fromEntries(added.map((d) => [d.id, d])) },
   })
-  for (const d of added) persist(d.id)
+  for (const d of added) dirty.add(d.id)
+  void flush()
   return added
 }
 

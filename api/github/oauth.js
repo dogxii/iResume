@@ -10,6 +10,7 @@ const readJsonBody = async (request) => {
 }
 
 export default async function handler(request, response) {
+  response.setHeader('Cache-Control', 'no-store')
   if (request.method !== 'POST') {
     response.setHeader('Allow', 'POST')
     response.status(405).json({ message: 'Method not allowed' })
@@ -50,7 +51,7 @@ export default async function handler(request, response) {
       }),
     }
   )
-  const tokenPayload = await tokenResponse.json()
+  const tokenPayload = await tokenResponse.json().catch(() => ({}))
 
   if (!tokenResponse.ok || tokenPayload.error || !tokenPayload.access_token) {
     response.status(400).json({

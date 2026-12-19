@@ -28,6 +28,7 @@ export function Dialog({
 }) {
   const t = useT(M)
   const ref = useRef<HTMLDialogElement>(null)
+  const backdropDown = useRef(false)
   useEffect(() => {
     const d = ref.current
     if (!d) return
@@ -45,7 +46,13 @@ export function Dialog({
         e.preventDefault()
         onClose()
       }}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onPointerDown={(e) => {
+        backdropDown.current = e.target === ref.current
+      }}
+      onClick={(e) => {
+        if (backdropDown.current && e.target === ref.current) onClose()
+        backdropDown.current = false
+      }}
     >
       <div className='u-dialog-head'>
         <h2>{title}</h2>
